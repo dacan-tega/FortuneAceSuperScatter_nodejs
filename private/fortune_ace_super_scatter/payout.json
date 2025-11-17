@@ -1,0 +1,155 @@
+[
+    {
+        "name": "symbol_n_0",
+        "payout": [
+            {
+                "required": 5,
+                "pay": 50
+            },
+            {
+                "required": 4,
+                "pay": 25
+            },
+            {
+                "required": 3,
+                "pay": 10
+            }
+        ]
+    },
+    {
+        "name": "symbol_n_1",
+        "payout": [
+            {
+                "required": 5,
+                "pay": 40
+            },
+            {
+                "required": 4,
+                "pay": 20
+            },
+            {
+                "required": 3,
+                "pay": 8
+            }
+        ]
+    },
+    {
+        "name": "symbol_n_2",
+        "payout": [
+            {
+                "required": 5,
+                "pay": 30
+            },
+            {
+                "required": 4,
+                "pay": 15
+            },
+            {
+                "required": 3,
+                "pay": 6
+            }
+        ]
+    },
+    {
+        "name": "symbol_n_3",
+        "payout": [
+            {
+                "required": 5,
+                "pay": 15
+            },
+            {
+                "required": 4,
+                "pay": 10
+            },
+            {
+                "required": 3,
+                "pay": 5
+            }
+        ]
+    },
+    {
+        "name": "symbol_n_4",
+        "payout": [
+            {
+                "required": 5,
+                "pay": 12
+            },
+            {
+                "required": 4,
+                "pay": 5
+            },
+            {
+                "required": 3,
+                "pay": 3
+            }
+        ]
+    },
+    {
+        "name": "symbol_n_5",
+        "payout": [
+            {
+                "required": 5,
+                "pay": 12
+            },
+            {
+                "required": 4,
+                "pay": 5
+            },
+            {
+                "required": 3,
+                "pay": 3
+            }
+        ]
+    },
+    {
+        "name": "symbol_n_6",
+        "payout": [
+            {
+                "required": 5,
+                "pay": 10
+            },
+            {
+                "required": 4,
+                "pay": 4
+            },
+            {
+                "required": 3,
+                "pay": 2
+            }
+        ]
+    },
+    {
+        "name": "symbol_n_7",
+        "payout": [
+            {
+                "required": 5,
+                "pay": 6
+            },
+            {
+                "required": 4,
+                "pay": 3
+            },
+            {
+                "required": 3,
+                "pay": 1
+            }
+        ]
+    },
+    {
+        "name": "symbol_n_8",
+        "payout": [
+            {
+                "required": 5,
+                "pay": 6
+            },
+            {
+                "required": 4,
+                "pay": 3
+            },
+            {
+                "required": 3,
+                "pay": 1
+            }
+        ]
+    }
+]

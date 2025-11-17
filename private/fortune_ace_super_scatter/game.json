@@ -1,0 +1,53 @@
+{
+    "title": "Fortune Ace Super Scatter",
+    "base_bet": 20,
+    "bet_size": 1,
+    "bet_level": 0.05,
+    "level_list": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+    ],
+    "size_list": [
+        0.05,
+        0.5,
+        2.5,
+        10
+    ],
+    "multi_list": [
+        1,
+        2,
+        3,
+        5
+    ],
+    "reel_length": [2,2,3,3,3,3,4,4,4,6,6],
+    "check_count_scatter": [4,7,13,15],
+    "number_freespin_arr": [0,0,5,8,15,20,25],
+    "scatter_symbol": "symbol_s_0:1:0",
+    "symbol_special": "symbol_s_2:1:0",
+    "super_scatter_symbol": "symbol_s_2:1:0",
+    "win_super_scatter": [0,50,500,5000,100000],
+    "skip_symbol": "symbol_e",
+    "freespin_require": 3,
+    "symbol_on_reel": 5,
+    "minimum_award": 10,
+    "award_step": 1,
+    "freespin_more": 2,
+    "feature_price": 75,
+    "wild_symbol": "symbol_s_1:1:0",
+    "wild_scatter": "symbol_s_1:1:0",
+    "multiply_step": 1,
+    "currency_prefix": "\u0e3f",
+    "currency_suffix": "",
+    "currency_thousand": ",",
+    "currency_decimal": ".",
+    "orinal_url": "https:\/\/testing.slotgen.com\/api\/fortuneacesuperscatter\/v1",
+    "game_folder": "fortuneacesuperscatter-1698652861"
+}

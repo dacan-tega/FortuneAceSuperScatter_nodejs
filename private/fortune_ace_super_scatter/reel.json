@@ -1,0 +1,387 @@
+[
+    {
+        "reel": "1",
+        "payout": [
+            {
+                "symbol": "symbol_s_0:1:0",
+                "weight": 1
+            },
+            {
+                "symbol": "symbol_s_2:1:0",
+                "weight": 1
+            },
+            {
+                "symbol": "symbol_s_1:1:0",
+                "weight": 0
+            },
+            {
+                "symbol": "symbol_n_0:1:0",
+                "weight": 5
+            },
+            {
+                "symbol": "symbol_n_1:1:0",
+                "weight": 6
+            },
+            {
+                "symbol": "symbol_n_2:1:0",
+                "weight": 6
+            },
+            {
+                "symbol": "symbol_n_3:1:0",
+                "weight": 8
+            },
+            {
+                "symbol": "symbol_n_4:1:0",
+                "weight": 8
+            },
+            {
+                "symbol": "symbol_n_5:1:0",
+                "weight": 10
+            },
+            {
+                "symbol": "symbol_n_6:1:0",
+                "weight": 10
+            },
+            {
+                "symbol": "symbol_n_7:1:0",
+                "weight": 10
+            },
+            {
+                "symbol": "symbol_n_8:1:0",
+                "weight": 10
+            }
+        ]
+    },
+    {
+        "reel": "2",
+        "payout": [
+            {
+                "symbol": "symbol_s_0:1:0",
+                "weight": 1
+            },
+            {
+                "symbol": "symbol_s_2:1:0",
+                "weight": 1
+            },
+            {
+                "symbol": "symbol_s_1:1:0",
+                "weight": 0
+            },
+            {
+                "symbol": "symbol_s_2:1:0",
+                "weight": 1
+            },
+            {
+                "symbol": "symbol_n_0:1:0",
+                "weight": 5
+            },
+            {
+                "symbol": "symbol_n_0:1:2",
+                "weight": 1
+            },
+            {
+                "symbol": "symbol_n_1:1:0",
+                "weight": 6
+            },
+            {
+                "symbol": "symbol_n_1:1:2",
+                "weight": 1
+            },
+            {
+                "symbol": "symbol_n_2:1:0",
+                "weight": 6
+            },
+            {
+                "symbol": "symbol_n_2:1:2",
+                "weight": 1
+            },
+            {
+                "symbol": "symbol_n_3:1:0",
+                "weight": 8
+            },
+            {
+                "symbol": "symbol_n_3:1:2",
+                "weight": 1
+            },
+            {
+                "symbol": "symbol_n_4:1:0",
+                "weight": 8
+            },
+            {
+                "symbol": "symbol_n_4:1:2",
+                "weight": 1
+            },
+            {
+                "symbol": "symbol_n_5:1:0",
+                "weight": 10
+            },
+            {
+                "symbol": "symbol_n_5:1:2",
+                "weight": 1
+            },
+            {
+                "symbol": "symbol_n_6:1:0",
+                "weight": 10
+            },
+            {
+                "symbol": "symbol_n_6:1:2",
+                "weight": 1
+            },
+            {
+                "symbol": "symbol_n_7:1:0",
+                "weight": 10
+            },
+            {
+                "symbol": "symbol_n_7:1:2",
+                "weight": 1
+            },
+            {
+                "symbol": "symbol_n_8:1:0",
+                "weight": 10
+            },
+            {
+                "symbol": "symbol_n_8:1:2",
+                "weight": 1
+            }
+        ]
+    },
+    {
+        "reel": "3",
+        "payout": [
+            {
+                "symbol": "symbol_s_0:1:0",
+                "weight": 1
+            },
+            {
+                "symbol": "symbol_s_2:1:0",
+                "weight": 1
+            },
+            {
+                "symbol": "symbol_s_1:1:0",
+                "weight": 0
+            },
+            {
+                "symbol": "symbol_s_2:1:0",
+                "weight": 1
+            },
+            {
+                "symbol": "symbol_n_0:1:0",
+                "weight": 5
+            },
+            {
+                "symbol": "symbol_n_0:1:2",
+                "weight": 1
+            },
+            {
+                "symbol": "symbol_n_1:1:0",
+                "weight": 6
+            },
+            {
+                "symbol": "symbol_n_1:1:2",
+                "weight": 1
+            },
+            {
+                "symbol": "symbol_n_2:1:0",
+                "weight": 6
+            },
+            {
+                "symbol": "symbol_n_2:1:2",
+                "weight": 1
+            },
+            {
+                "symbol": "symbol_n_3:1:0",
+                "weight": 8
+            },
+            {
+                "symbol": "symbol_n_3:1:2",
+                "weight": 1
+            },
+            {
+                "symbol": "symbol_n_4:1:0",
+                "weight": 8
+            },
+            {
+                "symbol": "symbol_n_4:1:2",
+                "weight": 1
+            },
+            {
+                "symbol": "symbol_n_5:1:0",
+                "weight": 10
+            },
+            {
+                "symbol": "symbol_n_5:1:2",
+                "weight": 1
+            },
+            {
+                "symbol": "symbol_n_6:1:0",
+                "weight": 10
+            },
+            {
+                "symbol": "symbol_n_6:1:2",
+                "weight": 1
+            },
+            {
+                "symbol": "symbol_n_7:1:0",
+                "weight": 10
+            },
+            {
+                "symbol": "symbol_n_7:1:2",
+                "weight": 1
+            },
+            {
+                "symbol": "symbol_n_8:1:0",
+                "weight": 10
+            },
+            {
+                "symbol": "symbol_n_8:1:2",
+                "weight": 1
+            }
+        ]
+    },
+    {
+        "reel": "4",
+        "payout": [
+            {
+                "symbol": "symbol_s_0:1:0",
+                "weight": 1
+            },
+            {
+                "symbol": "symbol_s_2:1:0",
+                "weight": 1
+            },
+            {
+                "symbol": "symbol_s_1:1:0",
+                "weight": 0
+            },
+            {
+                "symbol": "symbol_s_2:1:0",
+                "weight": 1
+            },
+            {
+                "symbol": "symbol_n_0:1:0",
+                "weight": 5
+            },
+            {
+                "symbol": "symbol_n_0:1:2",
+                "weight": 1
+            },
+            {
+                "symbol": "symbol_n_1:1:0",
+                "weight": 6
+            },
+            {
+                "symbol": "symbol_n_1:1:2",
+                "weight": 1
+            },
+            {
+                "symbol": "symbol_n_2:1:0",
+                "weight": 6
+            },
+            {
+                "symbol": "symbol_n_2:1:2",
+                "weight": 1
+            },
+            {
+                "symbol": "symbol_n_3:1:0",
+                "weight": 8
+            },
+            {
+                "symbol": "symbol_n_3:1:2",
+                "weight": 1
+            },
+            {
+                "symbol": "symbol_n_4:1:0",
+                "weight": 8
+            },
+            {
+                "symbol": "symbol_n_4:1:2",
+                "weight": 1
+            },
+            {
+                "symbol": "symbol_n_5:1:0",
+                "weight": 10
+            },
+            {
+                "symbol": "symbol_n_5:1:2",
+                "weight": 1
+            },
+            {
+                "symbol": "symbol_n_6:1:0",
+                "weight": 10
+            },
+            {
+                "symbol": "symbol_n_6:1:2",
+                "weight": 1
+            },
+            {
+                "symbol": "symbol_n_7:1:0",
+                "weight": 10
+            },
+            {
+                "symbol": "symbol_n_7:1:2",
+                "weight": 1
+            },
+            {
+                "symbol": "symbol_n_8:1:0",
+                "weight": 10
+            },
+            {
+                "symbol": "symbol_n_8:1:2",
+                "weight": 1
+            }
+        ]
+    },
+    {
+        "reel": "5",
+        "payout": [
+            {
+                "symbol": "symbol_s_0:1:0",
+                "weight": 1
+            },
+            {
+                "symbol": "symbol_s_2:1:0",
+                "weight": 1
+            },
+            {
+                "symbol": "symbol_s_1:1:0",
+                "weight": 0
+            },
+            {
+                "symbol": "symbol_n_0:1:0",
+                "weight": 5
+            },
+            {
+                "symbol": "symbol_n_1:1:0",
+                "weight": 6
+            },
+            {
+                "symbol": "symbol_n_2:1:0",
+                "weight": 6
+            },
+            {
+                "symbol": "symbol_n_3:1:0",
+                "weight": 8
+            },
+            {
+                "symbol": "symbol_n_4:1:0",
+                "weight": 8
+            },
+            {
+                "symbol": "symbol_n_5:1:0",
+                "weight": 10
+            },
+            {
+                "symbol": "symbol_n_6:1:0",
+                "weight": 10
+            },
+            {
+                "symbol": "symbol_n_7:1:0",
+                "weight": 10
+            },
+            {
+                "symbol": "symbol_n_8:1:0",
+                "weight": 10
+            }
+        ]
+    }
+]
