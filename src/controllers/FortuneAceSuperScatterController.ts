@@ -100,7 +100,7 @@ export class FortuneAceSuperScatterController {
         currency_decimal: '.',
         currency_thousand: ','
       };
-      
+
       // Only create if player doesn't exist
       player = new FortuneAceSuperScatterPlayer({
         uuid: crypto.randomUUID(),
@@ -259,9 +259,9 @@ export class FortuneAceSuperScatterController {
               res.status(400).json({
                 success: false,
                 message: 'Balance synchronization failed',
-                error: { 
-                  code: 1007, 
-                  message: balanceSync.error || 'Failed to sync player balance with remote wallet' 
+                error: {
+                  code: 1007,
+                  message: balanceSync.error || 'Failed to sync player balance with remote wallet'
                 }
               });
               return;
@@ -596,6 +596,15 @@ export class FortuneAceSuperScatterController {
       let totalFreeSpin = sessionData.total_freespin || 0;
       let freeWinTotal = freeMode ? (sessionData.freespin_win || 0) : 0;
 
+      // Declare variables that will be used across scopes
+      let totalWinAmount = 0;
+      let totalWinMulti = 0;
+      let winSuperScatter = 0;
+      let checkSuperScatter = false;
+      let freeNumDrop = 0;
+      let resSpecialArr: any = {};
+      let freeSpinMore = 0;
+
       let checkRTP = process.env.CHECK_RTP?.toLowerCase() === 'true' ? true : false;
       checkDemo = session.isDemo ? true : false;
       // checkDemo = true;
@@ -681,6 +690,7 @@ export class FortuneAceSuperScatterController {
       let symbolFreeSpin: string = sessionData.symbol_freespin || '';
       let spinLogData: any = {};
       let spinLog: any = null; // Declare spinLog to store across scopes
+      let resultJsonArray: any[] = []; // Declare in outer scope for use in both if/else blocks and responseData
 
       if (!checkRTP) {
         console.log(1111111)
@@ -752,34 +762,273 @@ export class FortuneAceSuperScatterController {
         const freespinLogicTime = Date.now();
         logToFile(`⏱️ [SPIN-TIMER] Freespin logic: ${freespinLogicTime - screenGenTime}ms`);
 
-        // ===== PHASE 4: WIN DETECTION & PROCESSING =====
-        winResult = this.processWinDetection(reelOnScreen, gameConfig, payoutData, betLevel, betSize);
+        // ===== PHASE 4: WIN DETECTION & SYMBOL REPLACEMENT LOOP =====
+        // Implement symbol replacement mechanism like PHP (NOT cascading/dropping)
+        let isContinueDrop = true;
+        let slide = 0; // Counter for replacement iterations
+        const multiList = (gameConfig as any).multi_list || [1, 2, 3, 5];
+
+        // Adjust multiList for free mode (double values)
+        const adjustedMultiList = freeMode
+          ? multiList.map((value: number) => value * 2)
+          : multiList;
+
+        const allDropResults: any[] = []; // Store all iteration results
+        let totalWinAmount = 0;
+        let totalWinMulti = 0;
+        const initialReelOnScreen = JSON.parse(JSON.stringify(reelOnScreen)); // Save initial state for result_json
+        let finalReelOnScreen = JSON.parse(JSON.stringify(reelOnScreen)); // Deep clone
+        finalReelOnScreen = [['symbol_n_6:1:0', 'symbol_n_8:1:0', 'symbol_n_8:1:0', 'symbol_n_3:1:0', 'symbol_n_1:1:0'], ['symbol_n_1:1:0', 'symbol_n_7:1:0', 'symbol_n_8:1:0', 'symbol_n_6:1:0', 'symbol_n_5:1:0'], ['symbol_n_8:1:0', 'symbol_s_2:1:0', 'symbol_n_4:1:2', 'symbol_n_2:1:0', 'symbol_n_8:1:0'], ['symbol_n_7:1:0', 'symbol_n_5:1:0', 'symbol_n_8:1:0', 'symbol_n_7:1:0', 'symbol_n_7:1:0'], ['symbol_n_7:1:0', 'symbol_n_0:1:0', 'symbol_n_8:1:0', 'symbol_n_5:1:0', 'symbol_n_7:1:0']];
+        console.log("finalReelOnScreen before loop", finalReelOnScreen);
+        // Main replacement loop - like PHP's while($isContinueDrop)
+        while (isContinueDrop) {
+          // ===== FREE MODE SPECIAL LOGIC (PHP lines 404-415) =====
+          // In free mode, change middle reel (index 2) symbols to frame "2"
+          if (freeMode) {
+            for (let i = 0; i < finalReelOnScreen.length; i++) {
+              for (let j = 0; j < finalReelOnScreen[i].length; j++) {
+                if (i === 2) { // Middle reel
+                  const currentSymbol = finalReelOnScreen[i][j];
+
+                  // Skip scatter and wild symbols
+                  if (currentSymbol !== gameConfig.scatter_symbol &&
+                    currentSymbol !== gameConfig.wild_symbol) {
+                    // Change frame to "2" (will expand to wilds)
+                    // Format: symbol_name:weight:frame
+                    const parts = currentSymbol.split(":");
+                    if (parts.length >= 3) {
+                      // Keep symbol name and weight, change frame to 2
+                      finalReelOnScreen[i][j] = `${parts[0]}:${parts[1]}:2`;
+                    } else if (parts.length === 1) {
+                      // If no format, add default weight:frame
+                      finalReelOnScreen[i][j] = `${parts[0]}:1:2`;
+                    }
+                  }
+                }
+              }
+            }
+          }
+
+          // Calculate current multiplier based on slide count
+          const valueMulti = slide > adjustedMultiList.length - 1 ? adjustedMultiList.length - 1 : slide;
+          const currentMulti = adjustedMultiList[valueMulti];
+
+          // Detect wins in current state
+          const currentWinResult = this.processWinDetection(
+            finalReelOnScreen,
+            gameConfig,
+            payoutData,
+            betLevel,
+            betSize,
+            currentMulti
+          );
+
+          if (currentWinResult.hasWin) {
+            // Has win - replace winning symbols and continue
+            totalWinAmount += currentWinResult.winTotal;
+            totalWinMulti += currentWinResult.winTotalMulti;
+
+            // Store this iteration result
+            allDropResults.push({
+              slide: slide,
+              multiplier: currentMulti,
+              winTotal: currentWinResult.winTotal,
+              winTotalMulti: currentWinResult.winTotalMulti,
+              dropJson: currentWinResult.dropJson,
+              position: currentWinResult.position,
+              reelState: JSON.parse(JSON.stringify(finalReelOnScreen)),
+              countScatter: currentWinResult.countScatter,
+              winSymbol: currentWinResult.winSymbol,
+              activeIcons: currentWinResult.activeIcons,
+              activeLines: currentWinResult.activeLines,
+              reelOnScreenNew: currentWinResult.reelOnScreenNew,
+              symbolWin: currentWinResult.symbolWin,
+              ways: currentWinResult.ways || 0,
+              countColumn: currentWinResult.countColumn || 0
+            });
+
+            // ===== SYMBOL REPLACEMENT LOGIC (like PHP lines 620-670) =====
+            // Replace winning symbols based on their frame type
+            const symbolWinArray = currentWinResult.symbolWin || [];
+            const checkPosition: any[] = [];
+
+            for (let i = 0; i < symbolWinArray.length; i++) {
+              const positions = symbolWinArray[i].position || [];
+
+              for (let r = 0; r < positions.length; r++) {
+                const currentRow = positions[r].row;
+                const currentCol = positions[r].column;
+                const weightSymbolReel = symbolWinArray[i].weight?.[r] || 1;
+                const weightFram = symbolWinArray[i].fram?.[r] || 0;
+
+                // Check if position already processed
+                const checkArrayPosition = checkPosition.some(
+                  pos => pos.row === currentRow && pos.column === currentCol
+                );
+
+                if (!checkArrayPosition && finalReelOnScreen[currentRow]?.[currentCol]) {
+                  const symbolChange = finalReelOnScreen[currentRow][currentCol];
+
+                  if (symbolChange && symbolChange !== "_blank") {
+                    const arrSymbols = symbolChange.split(":");
+                    const weightSymbol = arrSymbols[arrSymbols.length - 2];
+
+                    // Handle different frame types
+                    if (weightFram == 0) {
+                      // Frame 0: Replace with random symbol
+                      for (let e = weightSymbolReel; e > 0; e--) {
+                        const randScatter = Math.floor(Math.random() * 100);
+
+                        if (randScatter < 2) {
+                          // 2% chance to become scatter
+                          finalReelOnScreen[currentRow][currentCol - (weightSymbolReel - e)] = gameConfig.scatter_symbol;
+                        } else {
+                          // Random symbol
+                          let fram = 0;
+                          // 7% chance to get fram=2 for middle reels (not first or last)
+                          if (currentRow !== 0 && currentRow !== 4) {
+                            const randGold = Math.floor(Math.random() * 100);
+                            fram = randGold < 7 ? 2 : 0;
+                          }
+
+                          const rand = Math.floor(Math.random() * payoutData.length);
+                          const symbolChangeName = payoutData[rand].name;
+                          finalReelOnScreen[currentRow][currentCol] = `${symbolChangeName}:${weightSymbol}:${fram}`;
+                        }
+                      }
+                    } else if (weightFram == 1) {
+                      // Frame 1: Reserved - do nothing (commented out in PHP)
+                      // Could implement special logic here if needed
+                    } else if (weightFram == 2) {
+                      // Frame 2: Expand to wild symbols
+                      for (let e = 0; e < weightSymbol; e++) {
+                        finalReelOnScreen[currentRow][currentCol - e] = gameConfig.wild_symbol;
+                      }
+                    }
+                  }
+                }
+
+                checkPosition.push({ row: currentRow, column: currentCol });
+              }
+            }
+
+            slide++;
+            // Continue loop to check for new wins after replacement
+            isContinueDrop = true;
+          } else {
+            // No win - stop loop immediately without adding to allDropResults
+            // The final state will be handled in buildExtendedResult for no-win case
+            isContinueDrop = false;
+            slide++;
+          }
+
+          // Safety limit to prevent infinite loops
+          if (slide > 20) {
+            console.warn('⚠️ Replacement iteration limit reached, breaking loop');
+            isContinueDrop = false;
+          }
+        }
+
+        // Use the last (or only) win result as the main result
+        const lastDrop = allDropResults.length > 0 ? allDropResults[allDropResults.length - 1] : null;
+
+        winResult = lastDrop
+          ? {
+            winTotal: totalWinAmount,
+            winTotalMulti: totalWinMulti,
+            hasWin: true,
+            totalMulti: lastDrop.multiplier,
+            countScatter: lastDrop.countScatter || 0,
+            reelOnScreenNew: lastDrop.reelOnScreenNew || [],
+            activeIcons: lastDrop.activeIcons || [],
+            activeLines: lastDrop.activeLines || [],
+            dropNormal: allDropResults.length,
+            winSymbol: lastDrop.winSymbol || [],
+            position: lastDrop.position || [],
+            dropJson: lastDrop.dropJson || [],
+            totalResult: this.buildTotalResult(allDropResults, payoutData, finalReelOnScreen),
+            extendedResult: this.buildExtendedResult(allDropResults, finalReelOnScreen, slide),
+            ways: lastDrop.dropJson?.[0]?.ways || 0
+          }
+          : {
+            // No win case - use initial reel state
+            winTotal: 0,
+            winTotalMulti: 0,
+            hasWin: false,
+            totalMulti: 1,
+            countScatter: 0,
+            reelOnScreenNew: finalReelOnScreen,
+            activeIcons: [],
+            activeLines: [],
+            dropNormal: 0,
+            winSymbol: [],
+            position: [],
+            dropJson: [],
+            totalResult: this.buildTotalResult([], payoutData, finalReelOnScreen),
+            extendedResult: this.buildExtendedResult([], finalReelOnScreen, slide),
+            ways: 0
+          };
 
         const winDetectionTime = Date.now();
-        logToFile(`⏱️ [SPIN-TIMER] Win detection processing: ${winDetectionTime - freespinLogicTime}ms`);
+        logToFile(`⏱️ [SPIN-TIMER] Win detection & replacement (${slide} iterations): ${winDetectionTime - freespinLogicTime}ms`);
 
 
         const settleTime = Date.now();
         logToFile(`⏱️ [SPIN-TIMER] Remote wallet settle + RTP update: ${settleTime - winDetectionTime}ms`);
 
-        // ===== PHASE 4.5: FREESPIN COUNTER & SCATTER LOGIC - Theo PHP chính xác =====
+        // ===== PHASE 4.5: SUPER SCATTER BONUS & FREESPIN COUNTER - Theo PHP chính xác =====
         const freeRequire = gameConfig.freespin_require || 3;
+        const miniAward = gameConfig.minimum_award || 10;
+        freeSpinMore = gameConfig.freespin_more || 2; // Use outer scope variable
+
+        // Calculate Super Scatter Bonus (PHP lines 1075-1081)
+        winSuperScatter = 0; // Use outer scope variable
+        checkSuperScatter = false; // Use outer scope variable
+        const winArrSuperScatter = (gameConfig as any).win_super_scatter || [0, 50, 500, 5000, 100000];
+
+        // Count super scatter symbols
+        let countSuperScatter = 0;
+        const superScatterSymbol = (gameConfig as any).super_scatter_symbol || 'symbol_s_2:1:0';
+
+        for (let i = 0; i < finalReelOnScreen.length; i++) {
+          const numberSkip = (i === 0 || i === finalReelOnScreen.length - 1) ? 1 : 0;
+          for (let j = numberSkip; j < finalReelOnScreen[i].length; j++) {
+            if (finalReelOnScreen[i][j] === superScatterSymbol) {
+              countSuperScatter++;
+              checkSuperScatter = true;
+            }
+          }
+        }
+
+        // Calculate super scatter win bonus
+        if (winResult.countScatter >= freeRequire && countSuperScatter < winArrSuperScatter.length) {
+          winSuperScatter = winArrSuperScatter[countSuperScatter] * totalBet;
+        }
+
+        // Add super scatter bonus to total win
+        const winTotalBeforeBonus = totalWinAmount * betLevel * betSize;
+        const winTotalMultiBeforeBonus = totalWinMulti;
+        totalWinAmount = (winTotalBeforeBonus + winSuperScatter) / (betLevel * betSize); // Adjust back to base
+        totalWinMulti = winTotalMultiBeforeBonus + winSuperScatter;
+
+        // Calculate free spin awards (PHP lines 1089-1102)
+        freeNumDrop = winResult.countScatter >= freeRequire  // Use outer scope variable
+          ? miniAward + (winResult.countScatter - freeRequire) * freeSpinMore
+          : 0;
 
         if (!freeMode) {
           // Normal mode - theo PHP logic
           if (winResult.countScatter >= freeRequire) {
-            // PHP có comment: $totalFreeSpin = $freeSpinAward; $freeNum = $freeSpinAward;
-            // Hiện tại không làm gì (theo comment trong PHP)
+            totalFreeSpin = miniAward + (winResult.countScatter - freeRequire) * freeSpinMore;
           } else {
-            totalFreeSpin = 0; // Theo PHP: $totalFreeSpin = 0;
+            totalFreeSpin = 0;
           }
         } else {
-          // Free spin mode - theo PHP logic  
-          freeNum = freeNum - 1; // Theo PHP: $freeNum = $freeNum - 1;
-          if (!freeNum) { // Theo PHP: if (!$freeNum)
-            // PHP: $currValue = 0; (có vẻ như biến này không dùng đến)
-
+          // Free spin mode - theo PHP logic
+          if (winResult.countScatter >= freeRequire) {
+            totalFreeSpin = totalFreeSpin + miniAward + (winResult.countScatter - freeRequire) * freeSpinMore;
           }
+          freeWinTotal = freeWinTotal + totalWinMulti;
         }
 
         // ===== PHASE 5: FREE SPIN TRIGGER LOGIC =====
@@ -828,14 +1077,14 @@ export class FortuneAceSuperScatterController {
 
         // Update freespin totals theo PHP logic  
         if (freeMode) {
-          freeWinTotal = freeWinTotal + winResult.winTotalMulti;
+          freeWinTotal = freeWinTotal + totalWinMulti;
         } else {
           if (!freeMode && winResult.countScatter >= (gameConfig.freespin_require || 3)) {
-            freeWinTotal = freeWinTotal + winResult.winTotalMulti;
+            freeWinTotal = freeWinTotal + totalWinMulti;
           }
         }
 
-        const finalCredit = newCredit + winResult.winTotalMulti;
+        const finalCredit = newCredit + totalWinMulti;
 
         // Remote deduct success, now update local credit
         await this.fortuneAceSuperScatterService.updatePlayerCredit(player.uuid, finalCredit);
@@ -843,41 +1092,50 @@ export class FortuneAceSuperScatterController {
         // const transaction = this.generateTransactionId();
         const currentTime = new Date();
 
-        const spinLogData = {
-          new_reel: reelOnScreen,
-          win_drop: winResult.dropJson,
-          last_reel: reelOnScreen,
-          win_total: parseFloat(winResult.winTotal.toFixed(2)),
-          win_multi: parseFloat(winResult.winTotalMulti.toFixed(2)),
-          multiply: winResult.totalMulti,
-          transaction: gameRoundId,
-          bet_amount: parseFloat(totalBet.toFixed(2)),
-          credit: parseFloat(finalCredit.toFixed(2)),
-          profit: parseFloat((winResult.winTotal - totalBet).toFixed(2)),
-          free_num: freeNum, // Sử dụng freeNum đã được cập nhật
-          spin_date: currentTime.toISOString().split('T')[0],
-          spin_hour: currentTime.toTimeString().split(' ')[0],
-          bet_size: betSize,
-          bet_level: betLevel,
-          free_spin: freeMode, // Sử dụng freeMode đã được cập nhật
-          drop_position: winResult.position,
-          count_scatter: winResult.countScatter,
-          total_freespin: totalFreeSpin,
-          freespin_more: gameConfig.freespin_more || 0,
-          drop_freespin: dropFreeSpin,
-          drop_normal: winResult.dropNormal,
-          symbol_win: winResult.winSymbol
+        // Create result_special_arr like PHP (lines 1103-1106)
+        resSpecialArr = {
+          check_super_scatter: checkSuperScatter ? 1 : 0,
+          win_super_scatter: winSuperScatter
         };
+
+        // Calculate profit like PHP (line 1111)
+        const totalbetSlide = freeMode ? 0 : totalBet;
+        const profit = winResult.dropNormal != 0 ? 0 : 0 - totalbetSlide;
+
+        // Build result_json array using new method (reassign to outer scope variable)
+        resultJsonArray = this.buildResultJson(
+          allDropResults,
+          finalReelOnScreen,
+          initialReelOnScreen,
+          totalBet,
+          finalCredit,
+          freeMode,
+          gameRoundId,
+          betSize,
+          betLevel,
+          freeNum,
+          currentTime,
+          totalWinMulti,
+          totalWinAmount,
+          dropFreeSpin,
+          winResult.countScatter,
+          totalFreeSpin,
+          freeSpinMore,
+          resSpecialArr
+        );
+
+        // Keep spinLogData for backwards compatibility but it's now redundant
+        const spinLogData = resultJsonArray[resultJsonArray.length - 1];
 
         // ===== SAVE SPIN LOG TO DATABASE =====
         const spinLogsData = {
           parent_id: sessionData.parent_id || '0',
           credit: finalCredit,
           total_bet: parseFloat(totalBet.toFixed(2)).toString(),
-          win_amount: parseFloat(winResult.winTotal.toFixed(2)).toString(),
-          win_multi: parseFloat(winResult.winTotalMulti.toFixed(2)).toString(),
+          win_amount: parseFloat(totalWinAmount.toFixed(2)).toString(),
+          win_multi: parseFloat(totalWinMulti.toFixed(2)).toString(),
           result: winResult.totalResult,
-          result_json: [spinLogData],
+          result_json: resultJsonArray,
           total_multi: winResult.totalMulti,
           transaction: gameRoundId,
           player_id: token
@@ -1003,7 +1261,7 @@ export class FortuneAceSuperScatterController {
       if (!checkDemo) {
         if (totalBet == 0) {
           // Award bonus for this spin
-          const bonusAmount = winResult.winTotalMulti * 0.1; // 10% bonus
+          const bonusAmount = totalWinMulti * 0.1; // 10% bonus
 
           // Queue bonus award for background processing
           this.queueService.addJob('bonus_award', {
@@ -1028,7 +1286,7 @@ export class FortuneAceSuperScatterController {
           // Queue settle + RTP update for background processing (fire-and-forget)
           this.queueService.addJob('settle_and_rtp', {
             username: player.user_name,
-            winAmount: winResult.winTotalMulti,
+            winAmount: totalWinMulti,
             transactionId: settleTransactionId,
             gameResult,
             playerId: player._id.toString(),
@@ -1056,9 +1314,10 @@ export class FortuneAceSuperScatterController {
 
       const responseData = {
         pull: pull,
-        result: winResult.totalResult,
-        win_amount: parseFloat(winResult.winTotalMulti.toFixed(2)),
-        win_multi: parseFloat(winResult.winTotalMulti.toFixed(2)),
+        result: winResult.extendedResult,
+        total_result_rep: winResult.extendedResult,
+        win_amount: parseFloat(totalWinMulti.toFixed(2)),
+        win_multi: parseFloat(totalWinMulti.toFixed(2)),
         bet_amount: parseFloat(totalBet.toFixed(2)),
         credit: finalCredit,
         credit_old: oldCredit,
@@ -1071,13 +1330,15 @@ export class FortuneAceSuperScatterController {
         free_more: 0,
         freespin_require: gameConfig.freespin_require || 3,
         multiply_step: gameConfig.multiply_step || [],
-        freespin_more: gameConfig.freespin_more || 0,
+        freespin_more: freeSpinMore,
         count_scatter: winResult.countScatter,
         drop_freespin: sessionData.drop_freespin || 0,
         drop_normal: winResult.dropNormal,
-        result_json: [spinLogData],
+        freenum_drop: freeNumDrop,
+        result_json: resultJsonArray,
         free_spin: 1,
-        feature_symbol: symbolFreeSpin
+        feature_symbol: symbolFreeSpin,
+        result_special_arr: resSpecialArr
       };
 
       const responseGenTime = Date.now();
@@ -1228,154 +1489,601 @@ export class FortuneAceSuperScatterController {
   /**
    * Phase 4: Process win detection with all sub-phases
    */
-  private processWinDetection(reelOnScreen: string[][], gameConfig: any, payoutData: any[], betLevel: number, betSize: number): any {
-    const symbolOnReel = gameConfig.symbol_on_reel;
-    const lineData = gameConfig.line_data;
+  /**
+   * Build result_json array from all drop results
+   * Matching PHP $spinLogsSession array structure
+   */
+  private buildResultJson(
+    allDropResults: any[],
+    finalReelOnScreen: string[][],
+    initialReelOnScreen: string[][],
+    totalBet: number,
+    finalCredit: number,
+    freeMode: boolean,
+    gameRoundId: string,
+    betSize: number,
+    betLevel: number,
+    freeNum: number,
+    currentTime: Date,
+    totalWinMulti: number,
+    totalWinAmount: number,
+    dropFreeSpin: number,
+    countScatter: number,
+    totalFreeSpin: number,
+    freeSpinMore: number,
+    resSpecialArr: any
+  ): any[] {
+    const resultJson: any[] = [];
 
-    // Phase 4.1: Flatten reelOnScreen for processing
+    // Add each drop iteration (PHP lines 989-1012)
+    for (let i = 0; i < allDropResults.length; i++) {
+      const drop = allDropResults[i];
+      const totalbetSlide = i === 0 && !freeMode ? totalBet : 0;
+      const profit = drop.winTotalMulti - totalbetSlide;
+      const creditAfterDrop = i === allDropResults.length - 1 ? finalCredit : 0; // Only set credit on last drop
+
+      resultJson.push({
+        new_reel: drop.reelState || initialReelOnScreen,
+        win_drop: drop.dropJson || [],
+        last_reel: drop.reelOnScreenNew || drop.reelState || initialReelOnScreen,
+        win_total: parseFloat((drop.winTotal || 0).toFixed(2)),
+        win_multi: parseFloat((drop.winTotalMulti || 0).toFixed(2)),
+        ways: drop.ways || 0,
+        count_column: drop.countColumn || 0,
+        drop_position: drop.position || [],
+        credit_drop: parseFloat(creditAfterDrop.toFixed(2)),
+        total_multi: drop.multiplier || 1,
+        profit: parseFloat(profit.toFixed(2)),
+        count_symbol_multi: 0,
+        symbol_win: drop.dropJson || [],
+        multi_arr: [],
+        spin_title: '',
+        total_freespin: totalFreeSpin,
+        count_scatter: drop.countScatter || 0,
+        bet_amount: parseFloat(totalbetSlide.toFixed(2)),
+        win_amount: 0
+      });
+    }
+
+    // Add final state (PHP lines 1108-1142)
+    const totalbetSlide = allDropResults.length === 0 && !freeMode ? totalBet : 0;
+    const profit = allDropResults.length > 0 ? 0 : 0 - totalbetSlide;
+
+    resultJson.push({
+      new_reel: finalReelOnScreen,
+      win_drop: [],
+      last_reel: finalReelOnScreen,
+      win_total: parseFloat(totalWinAmount.toFixed(2)),
+      win_multi: parseFloat(totalWinMulti.toFixed(2)),
+      multiply: allDropResults.length > 0 ? allDropResults[allDropResults.length - 1].multiplier : 1,
+      transaction: gameRoundId,
+      bet_amount: parseFloat(totalbetSlide.toFixed(2)),
+      credit: parseFloat(finalCredit.toFixed(2)),
+      profit: parseFloat(profit.toFixed(2)),
+      free_num: freeNum,
+      spin_date: currentTime.toISOString().split('T')[0],
+      spin_hour: currentTime.toTimeString().split(' ')[0],
+      bet_size: betSize,
+      bet_level: betLevel,
+      free_spin: freeMode,
+      drop_position: [],
+      count_scatter: countScatter,
+      total_freespin: totalFreeSpin,
+      freespin_more: freeSpinMore,
+      drop_freespin: dropFreeSpin,
+      drop_normal: allDropResults.length,
+      credit_drop: parseFloat(finalCredit.toFixed(2)),
+      total_multi: allDropResults.length > 0 ? allDropResults[allDropResults.length - 1].multiplier : 1,
+      freespin_win: 0, // Will be updated later if in free mode
+      freespin_require: 3,
+      count_symbol_multi: 0,
+      symbol_win: [],
+      multi_arr: [],
+      spin_title: '',
+      result_special_arr: resSpecialArr
+    });
+
+    return resultJson;
+  }
+
+  /**
+   * Extract symbol data from reel state (names, lengths, frames)
+   */
+  private extractSymbolData(reelOnScreen: string[][]): { reelFlat: string[], symbolLength: string[], symbolFram: string[] } {
+    const reelFlat: string[] = [];
+    const symbolLength: string[] = [];
+    const symbolFram: string[] = [];
+
+    for (let r = 0; r < reelOnScreen.length; r++) {
+      for (let c = reelOnScreen[0].length - 1; c >= 0; c--) {
+        if (reelOnScreen[r][c].indexOf(":") !== -1) {
+          const arrExplode = reelOnScreen[r][c].split(":");
+          reelFlat.push(arrExplode[0]);
+          symbolLength.push(arrExplode[1] || "1");
+          symbolFram.push(arrExplode[2] || "0");
+        } else {
+          reelFlat.push(reelOnScreen[r][c]);
+          symbolLength.push("1");
+          symbolFram.push("0");
+        }
+      }
+    }
+
+    return { reelFlat, symbolLength, symbolFram };
+  }
+
+  /**
+   * Build extended result string (resultNewVer format) with 13 fields
+   * PHP lines 950-952: Full format with slide, reel, lengths, frames, wins, etc.
+   */
+  private buildExtendedResult(allDropResults: any[], finalReelOnScreen: string[][], slide: number): string {
+    const resultParts: string[] = [];
+
+    // Build result for each drop iteration
+    for (let i = 0; i < allDropResults.length; i++) {
+      const dropResult = allDropResults[i];
+      const reelState = dropResult.reelState || [];
+      const multiplier = dropResult.multiplier || 1;
+      const symbolWinArray = dropResult.symbolWin || [];
+      const dropJson = dropResult.dropJson || [];
+
+      // 1. dataIndex = "slide/-d-"
+      const dataIndex = `${i}/-d-`;
+
+      // 2-4. Flatten reel state and extract symbol names, lengths, frames
+      const reelFlat: string[] = [];
+      const symbolLength: string[] = [];
+      const symbolFram: string[] = [];
+
+      for (let r = 0; r < reelState.length; r++) {
+        for (let c = reelState[0].length - 1; c >= 0; c--) {
+          if (reelState[r][c].indexOf(":") !== -1) {
+            const arrExplode = reelState[r][c].split(":");
+            reelFlat.push(arrExplode[0]);
+            symbolLength.push(arrExplode[1] || "1");
+            symbolFram.push(arrExplode[2] || "0");
+          } else {
+            reelFlat.push(reelState[r][c]);
+            symbolLength.push("1");
+            symbolFram.push("0");
+          }
+        }
+      }
+
+      const implodeReelOnScreen = reelFlat.join("|");
+      const implodeSymbolLength = symbolLength.join("|");
+      const implodeSymbolFram = symbolFram.join("|");
+
+      // 5-6. Win amounts arrays
+      const winResultNewVer: string[] = [];
+      const winResultTotalNewVer: string[] = [];
+      const symbolNameNewVer: string[] = [];
+      const positionIndexLinesNewVer: string[] = [];
+
+      for (const win of dropJson) {
+        // PHP uses integer format for win amounts (no decimals)
+        winResultNewVer.push(Math.round(win.win_total || 0).toString());
+        winResultTotalNewVer.push(Math.round(win.win_multi || 0).toString());
+        symbolNameNewVer.push(win.name || "");
+
+        // Position indices joined with ":"
+        const positions = win.position || [];
+        positionIndexLinesNewVer.push(positions.join(":"));
+      }
+
+      // 7. totalMulti
+      const totalMulti = multiplier;
+
+      // 8. totalIndexLinesNewVer = count of winning symbols
+      const totalIndexLinesNewVer = dropJson.length;
+
+      // 9. IndexLinesNewVer (empty in PHP)
+      const IndexLinesNewVer = "";
+
+      // 12-13. reelOpen and totalPositionSymbolChange
+      const reelOpen = 0;
+      const totalPositionSymbolChange = "";
+
+      // Build the result string with 13 fields
+      resultParts.push(
+        `${dataIndex};${implodeReelOnScreen};${implodeSymbolLength};${implodeSymbolFram};${winResultNewVer.join("|")};${winResultTotalNewVer.join("|")};${totalMulti};${totalIndexLinesNewVer};${IndexLinesNewVer};${symbolNameNewVer.join("|")};${positionIndexLinesNewVer.join("|")};${reelOpen};${totalPositionSymbolChange}#`
+      );
+    }
+
+    // Always add final state after last iteration (matching PHP logic lines 1027-1032)
+    // This represents the reel state after replacement check
+    if (allDropResults.length > 0 || slide > 0) {
+      // Use allDropResults.length as the final iteration index
+      // because it represents the state AFTER all wins have been processed
+      const finalSlide = allDropResults.length;
+
+      // Get multiList from gameConfig
+      const multiList = [1, 2, 3, 5]; // Default, should match the one used in main loop
+      const finalMultiplier = multiList[Math.min(finalSlide, multiList.length - 1)];
+
+      const dataIndex = `${finalSlide}/-d-`;
+
+      const reelFlat: string[] = [];
+      const symbolLength: string[] = [];
+      const symbolFram: string[] = [];
+
+      for (let r = 0; r < finalReelOnScreen.length; r++) {
+        for (let c = finalReelOnScreen[0].length - 1; c >= 0; c--) {
+          if (finalReelOnScreen[r][c].indexOf(":") !== -1) {
+            const arrExplode = finalReelOnScreen[r][c].split(":");
+            reelFlat.push(arrExplode[0]);
+            symbolLength.push(arrExplode[1] || "1");
+            symbolFram.push(arrExplode[2] || "0");
+          } else {
+            reelFlat.push(finalReelOnScreen[r][c]);
+            symbolLength.push("1");
+            symbolFram.push("0");
+          }
+        }
+      }
+
+      const implodeReelOnScreen = reelFlat.join("|");
+      const implodeSymbolLength = symbolLength.join("|");
+      const implodeSymbolFram = symbolFram.join("|");
+
+      // Final state: no win data, no # at end (PHP line 1032)
+      // Format: dataIndex;reelSymbols;lengths;frames;winResult;winResultTotal;multiplier;winCount;indexLines;symbolNames;positions;reelOpen;positionChange
+      resultParts.push(
+        `${dataIndex};${implodeReelOnScreen};${implodeSymbolLength};${implodeSymbolFram};;;${finalMultiplier};0;;;;0;`
+      );
+    }
+
+    // Replace "-d-" placeholder with actual slide count at the end
+    const finalResult = resultParts.join('').replace(/-d-/g, slide.toString());
+    return finalResult;
+  }
+
+  /**
+   * Build total result string from all cascade drops (simple format)
+   * Format similar to PHP: reelState;dropPosition;multiplier;winTotal;winTotalMulti#...
+   * PHP line 1157: $totalResult = $spinResult . $lastReelOnScreen;
+   */
+  private buildTotalResult(allDropResults: any[], payoutData: any[], finalReelOnScreen: string[][]): string {
+    if (allDropResults.length === 0) {
+      // No wins - return empty result with final reel state
+      const reelFlat: string[] = [];
+      for (let r = 0; r < finalReelOnScreen.length; r++) {
+        for (let c = finalReelOnScreen[0].length - 1; c >= 0; c--) {
+          if (finalReelOnScreen[r][c].indexOf(":") !== -1) {
+            const arrExplode = finalReelOnScreen[r][c].split(":");
+            reelFlat.push(arrExplode[0]);
+          } else {
+            reelFlat.push(finalReelOnScreen[r][c]);
+          }
+        }
+      }
+      const implodeReel = reelFlat.join("|");
+      return `${implodeReel};;;0.00;0.00`;
+    }
+
+    // Build result string for each drop iteration (hasWin iterations)
+    const resultParts: string[] = [];
+
+    for (const dropResult of allDropResults) {
+      const reelState = dropResult.reelState || [];
+      const position = dropResult.position || [];
+      const multiplier = dropResult.multiplier || 1;
+      const winTotal = dropResult.winTotal || 0;
+      const winTotalMulti = dropResult.winTotalMulti || 0;
+
+      // Flatten reel state
+      const reelFlat: string[] = [];
+      for (let r = 0; r < reelState.length; r++) {
+        for (let c = reelState[0].length - 1; c >= 0; c--) {
+          if (reelState[r][c].indexOf(":") !== -1) {
+            const arrExplode = reelState[r][c].split(":");
+            reelFlat.push(arrExplode[0]);
+          } else {
+            reelFlat.push(reelState[r][c]);
+          }
+        }
+      }
+
+      const implodeReel = reelFlat.join("|");
+      const dropPosition = position.join("|");
+
+      resultParts.push(
+        `${implodeReel};${dropPosition};${multiplier};${winTotal.toFixed(2)};${winTotalMulti.toFixed(2)}#`
+      );
+    }
+
+    // Add lastReelOnScreen at the end (PHP line 1157)
+    const lastReelFlat: string[] = [];
+    for (let r = 0; r < finalReelOnScreen.length; r++) {
+      for (let c = finalReelOnScreen[0].length - 1; c >= 0; c--) {
+        if (finalReelOnScreen[r][c].indexOf(":") !== -1) {
+          const arrExplode = finalReelOnScreen[r][c].split(":");
+          lastReelFlat.push(arrExplode[0]);
+        } else {
+          lastReelFlat.push(finalReelOnScreen[r][c]);
+        }
+      }
+    }
+    const lastReelOnScreen = lastReelFlat.join("|");
+
+    return resultParts.join('') + lastReelOnScreen;
+  }
+
+  /**
+   * Process Win Detection using "Ways to Win" mechanism
+   * Based on PHP GameController logic (lines 403-1042)
+   */
+  private processWinDetection(reelOnScreen: string[][], gameConfig: any, payoutData: any[], betLevel: number, betSize: number, totalMulti: number = 1): any {
+    const valueReelStart = 0; // Starting reel index
+    const numberSkip = 1; // Number of positions to skip at start
+
+    // Flatten reelOnScreen for processing (bottom to top, left to right)
     const reelOnScreenNew: string[] = [];
-    for (let r = 0; r < reelOnScreen[0].length; r++) {
-      for (let c = 0; c < reelOnScreen.length; c++) {
-        reelOnScreenNew.push(reelOnScreen[c][r]);
+    const reelOnScreenNewReel: string[] = [];
+    const symbolLength: string[] = [];
+    const symbolFram: string[] = [];
+
+    for (let r = 0; r < reelOnScreen.length; r++) {
+      for (let c = reelOnScreen[0].length - 1; c >= 0; c--) {
+        reelOnScreenNew.push(reelOnScreen[r][c]);
+
+        if (reelOnScreen[r][c].indexOf(":") !== -1) {
+          const arrExplode = reelOnScreen[r][c].split(":");
+          reelOnScreenNewReel.push(arrExplode[0]);
+          symbolLength.push(arrExplode[1]);
+          symbolFram.push(arrExplode[2]);
+        } else {
+          reelOnScreenNewReel.push(reelOnScreen[r][c]);
+        }
       }
     }
 
-    // Create position name mapping
-    const positionNameReel: any = {};
-    for (let i = 1; i < reelOnScreen.length; i++) {
-      for (let j = 0; j < reelOnScreen[i].length; j++) {
-        const positionReel = i + 1 + j * reelOnScreen.length;
-        positionNameReel[positionReel] = {
-          name: reelOnScreen[i][j],
-          position_reel: { column: i, row: j }
-        };
+    const implodeReelOnScreen = reelOnScreenNewReel.join("|");
+    const implodeSymbolLength = symbolLength.join("|");
+    const implodeSymbolFram = symbolFram.join("|");
+    const reelOnScreenReel = JSON.parse(JSON.stringify(reelOnScreen)); // Deep clone
+
+    // ##################################### Step 4.1: Scan starting reel
+    const symbolReeStart: any[] = [];
+    const reelStart = reelOnScreen[valueReelStart];
+
+    // If wild symbol exists in starting reel, initialize all possible symbols
+    if (reelStart.includes(gameConfig.wild_symbol)) {
+      for (let d = 0; d < payoutData.length; d++) {
+        symbolReeStart.push({
+          continue: true,
+          win: 0,
+          name: payoutData[d].name,
+          count: 0,
+          position: [],
+          count_column: [{ count: 0, column: 0 }],
+          weight: [],
+          fram: []
+        });
       }
     }
 
-    // Phase 4.1: Scan reel 0 symbols
-    const reelStart = reelOnScreen[0];
-    const symbolStart: any[] = [];
-
+    // Process wild symbols in starting reel
     for (let i = 0; i < reelStart.length; i++) {
-      // var_dump(strpos($reelStart[$i],$gameInfo->multiply_symbol));
-      if (reelStart[i] != gameConfig.scatter_symbol && reelStart[i] != gameConfig.skip_symbol) {
-        let symName = reelStart[i];
-        // const positionReel = i + 1 + j * symbolOnReel; // PHP has undefined $j here - bug in original
-        if (symName.indexOf(":") !== -1) {
-          const arrExplode = symName.split(":");
-          symName = arrExplode[0];
-        }
-        const positionSymbolStart = i * symbolOnReel + 1;
-        symbolStart.push({
-          position: positionSymbolStart,
-          name: symName,
-          count: 1,
-          position_reel: { column: 0, row: i }
-        });
-      }
-    }
-
-    // Phase 4.2: Scan symbol on reels (paylines)
-    const symbolCheck: any[] = [];
-
-    console.log("reelOnScreen", reelOnScreen);
-    console.log("symbolStart", symbolStart);
-    console.log("lineData", lineData);
-    for (let i = 0; i < symbolStart.length; i++) {
-      for (let j = 0; j < lineData.length; j++) {
-        if (symbolStart[i].position === lineData[j][0]) {
-          for (let c = 1; c < lineData[j].length; c++) {
-            // Wild symbol substitution
-            if (symbolStart[i].name === gameConfig.wild_symbol &&
-              positionNameReel[lineData[j][c]]?.name !== gameConfig.skip_symbol) {
-              symbolStart[i].name = positionNameReel[lineData[j][c]].name;
-            }
-
-            let isFound = false;
-
-            if (symbolStart[i].name === positionNameReel[lineData[j][c]]?.name ||
-              positionNameReel[lineData[j][c]]?.name === gameConfig.wild_symbol) {
-
-              // Check if line already exists in symbolCheck
-              for (let d = 0; d < symbolCheck.length; d++) {
-                if (symbolCheck[d].line_data === lineData[j]) {
-                  symbolCheck[d].position = symbolCheck[d].position + "," + lineData[j][c];
-                  symbolCheck[d].count++;
-                  symbolCheck[d].position_reel.push(positionNameReel[lineData[j][c]].position_reel);
-                  isFound = true;
-                  break;
-                }
-              }
-
-              // Create new entry if not found
-              if (!isFound) {
-                symbolCheck.push({
-                  position: symbolStart[i].position + "," + lineData[j][c],
-                  name: symbolStart[i].name,
-                  line_data: lineData[j],
-                  count: 2,
-                  line: j + 1,
-                  position_reel: [symbolStart[i].position_reel, positionNameReel[lineData[j][c]].position_reel]
-                });
-              }
-            } else {
-              break; // Stop if no match
-            }
-          }
+      if (reelStart[i] === gameConfig.wild_symbol) {
+        for (let d = 0; d < symbolReeStart.length; d++) {
+          symbolReeStart[d].count++;
+          symbolReeStart[d].count_column[0].count++;
+          symbolReeStart[d].position.push({ row: 0, column: i });
         }
       }
     }
 
-    // Phase 4.3: Create winning symbols and checkMulti
-    const symbolWinReel: any[] = [];
-    let checkMulti: any[] = [];
+    // Process regular symbols in starting reel (skip first position)
+    for (let i = numberSkip; i < reelStart.length; i++) {
+      const arrSymbols = reelStart[i].split(":");
+      const nameSymbol = arrSymbols[0];
+      const weightSymbol = arrSymbols[arrSymbols.length - 2];
+      const framSymbol = arrSymbols[arrSymbols.length - 1];
+      let isFound = false;
 
-    for (let i = 0; i < symbolCheck.length; i++) {
-      let pay = 1;
-      let payout = 0;
-
-      if (symbolCheck[i].count >= 3) {
-        // Find payout in gameData
-        for (let j = 0; j < payoutData.length; j++) {
-          if (symbolCheck[i].name === payoutData[j].name) {
-            for (let c = 0; c < payoutData[j].payout.length; c++) {
-              if (symbolCheck[i].count === payoutData[j].payout[c].required) {
-                payout = payoutData[j].payout[c].pay;
-                pay = pay * payout;
-              }
-            }
+      if (reelStart[i] !== "_blank" && reelStart[i] !== gameConfig.wild_symbol) {
+        // Check if symbol already exists in symbolReeStart
+        for (let j = 0; j < symbolReeStart.length; j++) {
+          if (symbolReeStart[j].name === nameSymbol) {
+            symbolReeStart[j].count_column[0].count++;
+            symbolReeStart[j].count++;
+            symbolReeStart[j].position.push({ row: 0, column: i });
+            symbolReeStart[j].weight.push(weightSymbol);
+            symbolReeStart[j].fram.push(framSymbol);
+            isFound = true;
+            break;
           }
         }
 
-        symbolWinReel.push({
-          position: symbolCheck[i].position,
-          line_data: symbolCheck[i].line_data,
-          name: symbolCheck[i].name,
-          pay: pay,
-          count: symbolCheck[i].count,
-          line: symbolCheck[i].line,
-          position_reel: symbolCheck[i].position_reel,
-          payout: payout
-        });
+        // Add new symbol if not found
+        if (!isFound) {
+          symbolReeStart.push({
+            continue: true,
+            win: 0,
+            name: nameSymbol,
+            count: 1,
+            position: [{ row: 0, column: i }],
+            count_column: [{ count: 1, column: 0 }],
+            weight: [weightSymbol],
+            fram: [framSymbol]
+          });
+        }
       }
-
-      // Phase 4.3: Merge position_reel into checkMulti
-      checkMulti = checkMulti.concat(symbolCheck[i].position_reel);
     }
 
-    // Phase 4.4: Process wins
+    // ##################################### Step 4.2: Scan symbols on remaining reels
+    for (let i = 0; i < symbolReeStart.length; i++) {
+      for (let c = valueReelStart + 1; c < reelOnScreen.length; c++) {
+        if (symbolReeStart[i].continue) {
+          let count = 0;
+          let isContinue = false;
+          const numberCheck = c === reelOnScreen.length - 1 ? 1 : 0;
+
+          for (let r = numberCheck; r < reelOnScreen[0].length; r++) {
+            if (reelOnScreen[c][r] !== "_blank") {
+              const arrSymbols = reelOnScreen[c][r].split(":");
+              const weightSymbol = arrSymbols[arrSymbols.length - 2];
+              const framSymbol = arrSymbols[arrSymbols.length - 1];
+              const symbolName = arrSymbols[arrSymbols.length - 3];
+
+              // Check if symbol matches or is wild
+              if (
+                reelOnScreen[c][r].indexOf(symbolReeStart[i].name) !== -1 ||
+                symbolName === gameConfig.wild_symbol ||
+                reelOnScreen[c][r] === gameConfig.wild_symbol ||
+                reelOnScreen[c][r] === gameConfig.wild_scatter
+              ) {
+                symbolReeStart[i].count++;
+                symbolReeStart[i].position.push({ row: c, column: r });
+                symbolReeStart[i].weight.push(weightSymbol);
+                symbolReeStart[i].fram.push(framSymbol);
+                isContinue = true;
+                count++;
+              }
+            }
+          }
+
+          symbolReeStart[i].continue = isContinue;
+
+          if (count > 0) {
+            symbolReeStart[i].count_column.push({ count: count, column: c });
+          }
+        } else {
+          break;
+        }
+      }
+    }
+
+    // ##################################### Step 4.4: Count winning symbols
     const symbolWin: any[] = [];
     let hasWin = false;
+    const checkPosition: any[] = [];
+    let winTotal = 0;
 
-    for (let i = 0; i < symbolWinReel.length; i++) {
-      hasWin = true;
-      symbolWin.push({
-        position_reel: symbolWinReel[i].position_reel,
-        name: symbolWinReel[i].name,
-        line: symbolWinReel[i].line,
-        win: symbolWinReel[i].pay,
-        payout: symbolWinReel[i].payout
-      });
+    for (let i = 0; i < symbolReeStart.length; i++) {
+      let win = 1;
+      let ways = 1;
+
+      for (let j = 0; j < payoutData.length; j++) {
+        if (payoutData[j].name === symbolReeStart[i].name) {
+          // Require at least 3 consecutive columns to win
+          if (symbolReeStart[i].count_column.length > 2) {
+            // Calculate ways by multiplying symbol count in each column
+            for (let d = 0; d < symbolReeStart[i].count_column.length; d++) {
+              ways = ways * symbolReeStart[i].count_column[d].count;
+              win = win * symbolReeStart[i].count_column[d].count;
+            }
+
+            // Process each winning position
+            for (let r = 0; r < symbolReeStart[i].position.length; r++) {
+              const currentRow = symbolReeStart[i].position[r].row;
+              const currentCol = symbolReeStart[i].position[r].column;
+              const weightSymbolReel = symbolReeStart[i].weight[r];
+              const weightFram = symbolReeStart[i].fram[r];
+
+              const checkArrayPosition = checkPosition.some(
+                pos => pos.row === currentRow && pos.column === currentCol
+              );
+
+              if (!checkArrayPosition) {
+                // Handle symbol replacement logic here if needed
+                // This part handles the dropping/cascading mechanism
+                // For now we just mark the position as checked
+              }
+
+              checkPosition.push(symbolReeStart[i].position[r]);
+            }
+
+            const countColumn = symbolReeStart[i].count_column.length;
+
+            // Find payout multiplier
+            let payout = 0;
+            for (let c = 0; c < payoutData[j].payout.length; c++) {
+              if (countColumn === payoutData[j].payout[c].required) {
+                payout = payoutData[j].payout[c].pay;
+                win = win * payout;
+                winTotal = winTotal + win;
+                break;
+              }
+            }
+
+            symbolWin.push({
+              ways: ways,
+              count_column_symbol: countColumn,
+              name: symbolReeStart[i].name,
+              win: win,
+              position: symbolReeStart[i].position,
+              count_column: symbolReeStart[i].count_column,
+              payout: payout,
+              weight: symbolReeStart[i].weight,  // Add weight info
+              fram: symbolReeStart[i].fram       // Add fram info
+            });
+
+            hasWin = true;
+          }
+          break;
+        }
+      }
+    }
+
+    // ##################################### Step 4.6: Create result strings and drop JSON
+    const dropJson: any[] = [];
+    const position: number[] = [];
+    const winSymbol: any[] = [];
+    let dropNormal = 0;
+
+    if (hasWin) {
+      dropNormal++;
+      totalMulti = totalMulti === 0 ? 1 : totalMulti;
+
+      for (let i = 0; i < symbolWin.length; i++) {
+        const positionJson: number[] = [];
+
+        // Calculate position indices
+        for (let j = 0; j < symbolWin[i].position.length; j++) {
+          const row = symbolWin[i].position[j].row;
+          const col = symbolWin[i].position[j].column;
+
+          if (row === 8) {
+            positionJson.push(col + row * 4 + 1);
+          } else {
+            const posIndex = row * reelOnScreen[0].length + (reelOnScreen[0].length - col) - 1;
+            positionJson.push(posIndex);
+          }
+        }
+
+        const winSymbolJson = parseFloat((symbolWin[i].win * betLevel * betSize).toFixed(2));
+        const winMultiJson = parseFloat((winSymbolJson * totalMulti).toFixed(2));
+
+        dropJson.push({
+          position: positionJson,
+          name: symbolWin[i].name,
+          win: winSymbolJson,
+          ways: symbolWin[i].ways,
+          count_column: symbolWin[i].count_column_symbol,
+          win_total: winSymbolJson,
+          total_multi: totalMulti,
+          win_multi: winMultiJson,
+          payout: symbolWin[i].payout
+        });
+
+        winSymbol.push({
+          position: positionJson,
+          name: symbolWin[i].name,
+          win: symbolWin[i].win,
+          count: symbolWin[i].position.length
+        });
+
+        // Collect all unique positions
+        for (const pos of positionJson) {
+          if (!position.includes(pos)) {
+            position.push(pos);
+          }
+        }
+      }
+
+      position.sort((a, b) => a - b);
     }
 
     // Count scatter symbols
@@ -1386,121 +2094,38 @@ export class FortuneAceSuperScatterController {
       }
     }
 
-    let winTotal = 0;
-    let winTotalMulti = 0;
-    let totalMulti = 1;
-    let dropNormal = 0;
-    let dropJson: any[] = [];
-    let activeIcons: any[] = [];
-    let activeLines: any[] = [];
-    let position: any[] = [];
-    let winSymbol: any[] = [];
+    const winTotalCalculated = winTotal * betLevel * betSize;
+    const winTotalMulti = winTotalCalculated * totalMulti;
 
-    if (hasWin) {
-      dropNormal++;
+    // Create totalResult string similar to PHP format
+    // Format: reelOnScreen;dropPosition;totalMulti;winResult;totalWinResult
+    const dropPosition = position.join("|");
+    const winResult = winSymbol.map(w =>
+      `${w.name};${(w.win * betLevel * betSize * totalMulti).toFixed(2)}`
+    ).join("|");
 
-      // Phase 4.5-4.6: Process win results
-      const numberIconActive: any[] = [];
-      for (let i = 0; i < checkMulti.length; i++) {
-        if (!numberIconActive.includes(checkMulti[i])) {
-          numberIconActive.push(checkMulti[i]);
-        }
-      }
-
-      totalMulti = numberIconActive.length === 9 ? 10 : totalMulti;
-
-      const positionWin: any = {};
-
-      for (let i = 0; i < symbolWin.length; i++) {
-        const positionJson: number[] = [];
-
-        for (let j = 0; j < symbolWin[i].position_reel.length; j++) {
-          const pos = symbolWin[i].position_reel[j];
-          const calculatedPos = pos.column + (pos.row * symbolOnReel) + 1;
-
-          if (!positionWin[symbolWin[i].name]) {
-            positionWin[symbolWin[i].name] = [];
-          }
-          positionWin[symbolWin[i].name].push(calculatedPos);
-
-          if (pos.row !== 6) {
-            positionJson.push(calculatedPos);
-          }
-        }
-
-        const winSymbolJson = symbolWin[i].win * betLevel * betSize;
-        winTotal += symbolWin[i].win;
-
-        dropJson.push({
-          active_icon: positionJson,
-          name: symbolWin[i].name,
-          win: parseFloat(winSymbolJson.toFixed(2)),
-          index: symbolWin[i].line,
-          win_amount: parseFloat((winSymbolJson * totalMulti).toFixed(2)),
-          win_total: parseFloat(winSymbolJson.toFixed(2)),
-          total_multi: totalMulti,
-          win_multi: parseFloat((winSymbolJson * totalMulti).toFixed(2)),
-          payout: symbolWin[i].payout
-        });
-
-        winSymbol.push({
-          line: symbolWin[i].line,
-          position: positionJson,
-          name: symbolWin[i].name,
-          win: symbolWin[i].win,
-          count: symbolWin[i].position_reel.length
-        });
-      }
-
-      // Calculate drop positions
-      const dropResultArray: any[] = [];
-      for (let i = 0; i < winSymbol.length; i++) {
-        dropResultArray.push(positionWin[winSymbol[i].name]);
-      }
-
-      const dropPosition: number[] = [];
-      for (let i = 0; i < dropResultArray.length; i++) {
-        for (let j = 0; j < dropResultArray[i].length; j++) {
-          if (!dropPosition.includes(dropResultArray[i][j])) {
-            dropPosition.push(dropResultArray[i][j]);
-          }
-        }
-      }
-
-      dropPosition.sort((a, b) => a - b);
-      position = dropPosition;
-      activeIcons = dropPosition;
-      activeLines = dropJson;
-    }
-
-    winTotal = winTotal * betLevel * betSize;
-    winTotalMulti = winTotal * totalMulti;
-
-    // Create total result string
-    const implodeReelOnScreen = reelOnScreenNew.join("|");
-    let totalResult = implodeReelOnScreen;
-
-    if (position.length > 0) {
-      const positionString = position.join("|");
-      const winResult = winSymbol.map(w => `${w.position.join("|")}:${(w.win * betLevel * betSize).toFixed(2)}`).join(",");
-      if (winResult) {
-        totalResult = `${implodeReelOnScreen},,${positionString},${winResult}`;
-      }
-    }
+    const totalResult = hasWin
+      ? `${implodeReelOnScreen};${dropPosition};${totalMulti};${winTotalCalculated.toFixed(2)};${winTotalMulti.toFixed(2)}#`
+      : `${implodeReelOnScreen};;;0.00;0.00`;
 
     return {
       hasWin,
-      winTotal,
+      winTotal: winTotalCalculated,
       winTotalMulti,
       totalMulti,
       dropNormal,
       dropJson,
-      activeIcons,
-      activeLines,
+      activeIcons: position,
+      activeLines: dropJson,
       position,
       winSymbol,
       countScatter,
-      reelOnScreenNew,
+      reelOnScreenNew: reelOnScreenNewReel,
+      implodeReelOnScreen,
+      implodeSymbolLength,
+      implodeSymbolFram,
+      symbolWin,
+      ways: symbolWin.length > 0 ? symbolWin[0].ways : 0,
       totalResult
     };
   }

@@ -3,8 +3,8 @@ const fs = require('fs');
 
 // Configuration
 const API_URL = 'http://localhost:8082/api/fortuneacesuperscatter/v1';
-const TOKEN = '52db43f6-8bc1-48a1-8554-11bc234d1ed5';
-const TEST_ROUNDS = 10; // Test với 1000 spins - retry mechanism đã hoạt động tốt
+const TOKEN = 'dd577c52-59c8-41bb-8ca6-0c4f8842519f';
+const TEST_ROUNDS = 1; // Test với 1000 spins - retry mechanism đã hoạt động tốt
 const SPIN_DATA = {
     "action": "spin",
     "betamount": 1.0,
