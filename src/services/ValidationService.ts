@@ -39,7 +39,7 @@ export class ValidationService {
       };
     }
 
-    const validActions = ['session', 'spin', 'icons', 'histories', 'history_detail', 'replay_spin', 'log_history_detail'];
+    const validActions = ['load_session', 'spin', 'icons', 'histories', 'history_detail', 'replay_spin', 'log_history_detail'];
     if (!validActions.includes(action)) {
       return {
         isValid: false,

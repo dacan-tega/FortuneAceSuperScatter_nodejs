@@ -3,7 +3,7 @@ const fs = require('fs');
 const { randomUUID } = require('crypto');
 
 // Configuration
-const API_URL = 'http://localhost:8082/api/fortuneacesuperscatter/v1';
+const API_URL = 'http://localhost:8000/api/fortuneacesuperscatter/v1';
 let TOKEN = null; // Will be generated dynamically
 const TEST_ROUNDS = 100; // Test với 100 spins
 const SPIN_DATA = {
@@ -44,7 +44,7 @@ async function createTestPlayerAndGetToken() {
 
         const options = {
             hostname: 'localhost',
-            port: 8082,
+            port: 8000,
             path: '/api/fortuneacesuperscatter/v1/game/launch',
             method: 'POST',
             headers: {
@@ -89,7 +89,7 @@ async function checkBalance() {
 
         const options = {
             hostname: 'localhost',
-            port: 8082,
+            port: 8000,
             path: '/api/fortuneacesuperscatter/v1/game/action',
             method: 'POST',
             headers: {
@@ -129,7 +129,7 @@ function makeRequest(data) {
     
     const options = {
       hostname: 'localhost',
-      port: 8082,
+      port: 8000,
       path: '/api/fortuneacesuperscatter/v1',
       method: 'POST',
       headers: {

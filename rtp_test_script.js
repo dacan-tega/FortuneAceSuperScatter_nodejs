@@ -2,7 +2,7 @@ const http = require('http');
 const fs = require('fs');
 
 // Configuration
-const API_URL = 'http://localhost:8082/api/fortuneacesuperscatter/v1';
+const API_URL = 'http://localhost:8000/api/fortuneacesuperscatter/v1';
 const TOKEN = 'dd577c52-59c8-41bb-8ca6-0c4f8842519f';
 const TEST_ROUNDS = 1; // Test với 1000 spins - retry mechanism đã hoạt động tốt
 const SPIN_DATA = {
@@ -18,7 +18,7 @@ function makeRequest(data) {
     
     const options = {
       hostname: 'localhost',
-      port: 8082,
+      port: 8000,
       path: '/api/fortuneacesuperscatter/v1',
       method: 'POST',
       headers: {

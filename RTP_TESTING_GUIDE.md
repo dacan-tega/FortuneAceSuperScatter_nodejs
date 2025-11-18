@@ -37,7 +37,7 @@ Công cụ RTP Testing này được thiết kế để:
 
 ### 1. Yêu cầu hệ thống
 - **Node.js** >= 14.x
-- **Fortune Ace Super Scatter API Server** đang chạy trên localhost:8082
+- **Fortune Ace Super Scatter API Server** đang chạy trên localhost:8000
 - **Token xác thực** hợp lệ
 
 ### 2. Cài đặt dependencies
@@ -58,7 +58,7 @@ Mở file `rtp_test_script.js` và chỉnh sửa các thông số:
 
 ```javascript
 // Configuration
-const API_URL = 'http://localhost:8082/api/fortuneacesuperscatter/v1';
+const API_URL = 'http://localhost:8000/api/fortuneacesuperscatter/v1';
 const TOKEN = 'your-auth-token-here';
 const TEST_ROUNDS = 1000; // Số lượng spin test
 const SPIN_DATA = {
@@ -226,7 +226,7 @@ await sleep(300); // Tăng từ 200ms lên 300ms
 
 **Kiểm tra**:
 - Server Fortune Ace Super Scatter có đang chạy?
-- Port 8082 có available?
+- Port 8000 có available?
 - Token có đúng không?
 
 ### 3. Authentication Errors
@@ -297,7 +297,7 @@ Nếu gặp vấn đề:
 
 ### Sample curl test:
 ```bash
-curl -X POST http://localhost:8082/api/fortuneacesuperscatter/v1 \
+curl -X POST http://localhost:8000/api/fortuneacesuperscatter/v1 \
   -H "Content-Type: application/json" \
   -H "X-Ncash-token: your-token" \
   -d '{"action":"spin","betamount":1.0,"cpl":0.1}'

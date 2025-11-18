@@ -8,7 +8,7 @@ const path = require('path');
 
 // Test configuration
 const TEST_CONFIG = {
-  BASE_URL: 'http://localhost:8082',
+  BASE_URL: 'http://localhost:8000',
   API_KEY: 'P52oF8yH34XlN7GHQOYundoJscd6el5ap5EZo9aE', // WALLET_API_KEY từ .env
   ENDPOINTS: {
     LAUNCH: '/api/launch',
@@ -1356,7 +1356,7 @@ describe('Fortune Ace Super Scatter Integration Tests - Real Data', () => {
           return;
         }
         
-        const input = { action: 'session' };
+        const input = { action: 'load_session' };
         
         console.log(`🔍 [DEBUG] Testing session for user: ${user.username} (UUID: ${user.uuid})`);
         
@@ -1833,7 +1833,7 @@ describe('Fortune Ace Super Scatter Integration Tests - Real Data', () => {
       it('should reject invalid authentication', async () => {
         integrationTestResults.summary.totalTests++;
         
-        const input = { action: 'session' };
+        const input = { action: 'load_session' };
         
         try {
           const headers = {
@@ -2279,7 +2279,7 @@ describe('Fortune Ace Super Scatter Integration Tests - Real Data', () => {
     invalidTokens.forEach(token => {
       it(`should reject invalid token: ${token}`, async () => {
         integrationTestResults.summary.totalTests++;
-        const input = { action: 'session' };
+        const input = { action: 'load_session' };
         try {
           const headers = { 'authorization': `Bearer ${token}`, 'x-ncash-token': token };
           const result = await makeApiCall('POST', TEST_CONFIG.ENDPOINTS.GAME_ACTION, input, headers, true);
@@ -2299,7 +2299,7 @@ describe('Fortune Ace Super Scatter Integration Tests - Real Data', () => {
     // 2 more tests to reach exactly 86
     it('should handle missing authorization header', async () => {
       integrationTestResults.summary.totalTests++;
-      const input = { action: 'session' };
+      const input = { action: 'load_session' };
       try {
         const headers = {}; // No auth headers
         const result = await makeApiCall('POST', TEST_CONFIG.ENDPOINTS.GAME_ACTION, input, headers, true);
