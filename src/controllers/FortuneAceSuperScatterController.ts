@@ -730,8 +730,9 @@ export class FortuneAceSuperScatterController {
         // totalWinAmount and totalWinMulti already declared in outer scope (line ~601-602)
         const initialReelOnScreen = JSON.parse(JSON.stringify(reelOnScreen)); // Save initial state for result_json
         let finalReelOnScreen = JSON.parse(JSON.stringify(reelOnScreen)); // Deep clone
-        finalReelOnScreen = [['symbol_n_6:1:0', 'symbol_n_8:1:0', 'symbol_n_8:1:0', 'symbol_n_3:1:0', 'symbol_n_1:1:0'], ['symbol_n_1:1:0', 'symbol_n_7:1:0', 'symbol_n_8:1:0', 'symbol_n_6:1:0', 'symbol_n_5:1:0'], ['symbol_n_8:1:0', 'symbol_s_2:1:0', 'symbol_n_4:1:2', 'symbol_n_2:1:0', 'symbol_n_8:1:0'], ['symbol_n_7:1:0', 'symbol_n_5:1:0', 'symbol_n_8:1:0', 'symbol_n_7:1:0', 'symbol_n_7:1:0'], ['symbol_n_7:1:0', 'symbol_n_0:1:0', 'symbol_n_8:1:0', 'symbol_n_5:1:0', 'symbol_n_7:1:0']];
-        console.log("finalReelOnScreen before loop", finalReelOnScreen);
+        // finalReelOnScreen = [['symbol_n_6:1:0', 'symbol_n_8:1:0', 'symbol_n_8:1:0', 'symbol_n_3:1:0', 'symbol_n_1:1:0'], ['symbol_n_1:1:0', 'symbol_n_7:1:0', 'symbol_n_8:1:0', 'symbol_n_6:1:0', 'symbol_n_5:1:0'], ['symbol_n_8:1:0', 'symbol_s_2:1:0', 'symbol_n_4:1:2', 'symbol_n_2:1:0', 'symbol_n_8:1:0'], ['symbol_n_7:1:0', 'symbol_n_5:1:0', 'symbol_n_8:1:0', 'symbol_n_7:1:0', 'symbol_n_7:1:0'], ['symbol_n_7:1:0', 'symbol_n_0:1:0', 'symbol_n_8:1:0', 'symbol_n_5:1:0', 'symbol_n_7:1:0']];
+        // console.log("finalReelOnScreen before loop", finalReelOnScreen);
+        
         // Main replacement loop - like PHP's while($isContinueDrop)
         while (isContinueDrop) {
           // ===== FREE MODE SPECIAL LOGIC (PHP lines 404-415) =====
