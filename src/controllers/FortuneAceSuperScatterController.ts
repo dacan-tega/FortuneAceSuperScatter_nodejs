@@ -386,8 +386,8 @@ export class FortuneAceSuperScatterController {
 
       // Prepare final response data
       const responseData = {
-        win_amount: sessionData.total_win,
-        credit: playerSession.credit,
+        win_amount: sessionData.total_win.toFixed(2),
+        credit: playerSession.credit.toFixed(2),
         freespin_win: parseFloat(sessionData.freespin_win.toFixed(2)),
         user_name: playerSession.user_name,
         bet_amount: sessionData.bet_size,
@@ -622,8 +622,8 @@ export class FortuneAceSuperScatterController {
 
       // Calculate new credit (but don't update yet, wait for remote deduct)
       const newCredit = credit - totalBet;
-      const oldCredit = newCredit; // Keep original credit
-
+      const oldCredit = newCredit; // PHP: $creditOld = $credit (BEFORE deduction)
+      
       const deductCreditTime = Date.now();
       logToFile(`⏱️ [SPIN-TIMER] Calculate deduct: ${deductCreditTime - playerLoadTime}ms`);
 
@@ -693,7 +693,6 @@ export class FortuneAceSuperScatterController {
       let allDropResults: any[] = []; // Declare in outer scope for winSymbolRep
 
       if (!checkRTP) {
-        console.log(1111111)
         // ===== PHASE 1: REEL INITIALIZATION =====
         const reelTotalArr = this.initializeReels(reelData, gameConfig, freeMode, baseBet);
 
@@ -729,10 +728,14 @@ export class FortuneAceSuperScatterController {
         // allDropResults already declared in outer scope (line ~694)
         // totalWinAmount and totalWinMulti already declared in outer scope (line ~601-602)
         const initialReelOnScreen = JSON.parse(JSON.stringify(reelOnScreen)); // Save initial state for result_json
-        let finalReelOnScreen = JSON.parse(JSON.stringify(reelOnScreen)); // Deep clone
-        // finalReelOnScreen = [['symbol_n_6:1:0', 'symbol_n_8:1:0', 'symbol_n_8:1:0', 'symbol_n_3:1:0', 'symbol_n_1:1:0'], ['symbol_n_1:1:0', 'symbol_n_7:1:0', 'symbol_n_8:1:0', 'symbol_n_6:1:0', 'symbol_n_5:1:0'], ['symbol_n_8:1:0', 'symbol_s_2:1:0', 'symbol_n_4:1:2', 'symbol_n_2:1:0', 'symbol_n_8:1:0'], ['symbol_n_7:1:0', 'symbol_n_5:1:0', 'symbol_n_8:1:0', 'symbol_n_7:1:0', 'symbol_n_7:1:0'], ['symbol_n_7:1:0', 'symbol_n_0:1:0', 'symbol_n_8:1:0', 'symbol_n_5:1:0', 'symbol_n_7:1:0']];
-        // console.log("finalReelOnScreen before loop", finalReelOnScreen);
+        let finalReelOnScreen = JSON.parse(JSON.stringify(reelOnScreen)); // Deep clone finalReelOnScreen = [['symbol_n_6:1:0', 'symbol_n_5:1:0', 'symbol_n_8:1:0', 'symbol_n_3:1:0', 'symbol_n_1:1:0'], ['symbol_n_1:1:0', 'symbol_n_7:1:0', 'symbol_n_8:1:0', 'symbol_n_6:1:0', 'symbol_n_5:1:0'], ['symbol_n_8:1:0', 'symbol_s_2:1:0', 'symbol_n_4:1:2', 'symbol_n_0:1:0', 'symbol_n_8:1:0'], ['symbol_n_7:1:0', 'symbol_n_5:1:0', 'symbol_n_6:1:0', 'symbol_n_7:1:0', 'symbol_n_7:1:0'], ['symbol_n_7:1:0', 'symbol_n_0:1:0', 'symbol_n_8:1:0', 'symbol_n_5:1:0', 'symbol_n_7:1:0']];
         
+        // finalReelOnScreen = [['symbol_n_6:1:0', 'symbol_n_5:1:0', 'symbol_n_8:1:0', 'symbol_n_3:1:0', 'symbol_n_1:1:0'], ['symbol_n_1:1:0', 'symbol_n_7:1:0', 'symbol_n_8:1:0', 'symbol_n_6:1:0', 'symbol_n_4:1:0'], ['symbol_n_0:1:0', 'symbol_s_2:1:0', 'symbol_n_7:1:2', 'symbol_n_0:1:0', 'symbol_n_8:1:0'], ['symbol_n_7:1:0', 'symbol_n_5:1:0', 'symbol_n_6:1:0', 'symbol_n_7:1:0', 'symbol_n_7:1:0'], ['symbol_n_7:1:0', 'symbol_n_0:1:0', 'symbol_n_8:1:0', 'symbol_n_5:1:0', 'symbol_n_7:1:0']];
+        // if (!freeMode) {
+        //   finalReelOnScreen = [['symbol_n_6:1:0', 'symbol_n_5:1:0', 'symbol_s_0:1:0', 'symbol_n_3:1:0', 'symbol_n_1:1:0'], ['symbol_s_0:1:0', 'symbol_n_7:1:0', 'symbol_n_8:1:0', 'symbol_n_6:1:0', 'symbol_n_5:1:0'], ['symbol_n_8:1:0', 'symbol_s_2:1:0', 'symbol_n_4:1:2', 'symbol_n_0:1:0', 'symbol_n_8:1:0'], ['symbol_n_7:1:0', 'symbol_n_5:1:0', 'symbol_n_6:1:0', 'symbol_n_7:1:0', 'symbol_n_7:1:0'], ['symbol_n_7:1:0', 'symbol_n_0:1:0', 'symbol_n_8:1:0', 'symbol_n_5:1:0', 'symbol_n_7:1:0']];
+        // }
+        // console.log("finalReelOnScreen before loop", finalReelOnScreen);
+
         // Main replacement loop - like PHP's while($isContinueDrop)
         while (isContinueDrop) {
           // ===== FREE MODE SPECIAL LOGIC (PHP lines 404-415) =====
@@ -743,9 +746,11 @@ export class FortuneAceSuperScatterController {
                 if (i === 2) { // Middle reel
                   const currentSymbol = finalReelOnScreen[i][j];
 
-                  // Skip scatter and wild symbols
+                  // Skip scatter, wild and super_scatter symbols
+                  const superScatterSymbol = (gameConfig as any).super_scatter_symbol || 'symbol_s_2:1:0';
                   if (currentSymbol !== gameConfig.scatter_symbol &&
-                    currentSymbol !== gameConfig.wild_symbol) {
+                      currentSymbol !== gameConfig.wild_symbol &&
+                      currentSymbol !== superScatterSymbol) {
                     // Change frame to "2" (will expand to wilds)
                     // Format: symbol_name:weight:frame
                     const parts = currentSymbol.split(":");
@@ -838,10 +843,10 @@ export class FortuneAceSuperScatterController {
                         } else {
                           // Random symbol
                           let fram = 0;
-                          // 7% chance to get fram=2 for middle reels (not first or last)
+                          // 5% chance to get fram=2 for middle reels (not first or last)
                           if (currentRow !== 0 && currentRow !== 4) {
                             const randGold = Math.floor(Math.random() * 100);
-                            fram = randGold < 7 ? 2 : 0;
+                            fram = randGold < 5 ? 2 : 0;
                           }
 
                           const rand = Math.floor(Math.random() * payoutData.length);
@@ -894,15 +899,15 @@ export class FortuneAceSuperScatterController {
           const numberCheck = (i === 0 || i === finalReelOnScreen.length - 1) ? numberSkip : numberSkip - 1;
           for (let j = numberCheck; j < finalReelOnScreen[i].length; j++) {
             const symbol = finalReelOnScreen[i][j];
-            
+
             // Extract base symbol name (remove :weight:frame suffix)
             const baseName = symbol.split(':')[0];
-            
+
             // Check for normal scatter (PHP line 1060)
             if (baseName === scatterSymbol || symbol === scatterSymbol) {
               countScatter++;
             }
-            
+
             // Check for super scatter (PHP line 1063)
             if (symbol === superScatterSymbol) {
               countSuperScatter++;
@@ -1010,7 +1015,7 @@ export class FortuneAceSuperScatterController {
           // freeWinTotal already accumulated in line 998 (PHP line 1102)
         }
 
-        const finalCredit = newCredit + totalWinMulti;
+        finalCredit = newCredit + totalWinMulti; // Update outer scope variable
 
         // Remote deduct success, now update local credit
         await this.fortuneAceSuperScatterService.updatePlayerCredit(player.uuid, finalCredit);
@@ -1090,7 +1095,7 @@ export class FortuneAceSuperScatterController {
         } else {
           // Free spin mode - theo PHP
           freeNum = freeNum - 1; // PHP line 1197: $freeNum = $freeNum - 1
-          
+
           // Update the freespin record with drop_freespin
           const dropFreeSpinLast = await FortuneAceSuperScatterSpinLogs.findOne({ uuid: parentId });
           transactionBonus = dropFreeSpinLast?.transaction || '';
@@ -1118,9 +1123,7 @@ export class FortuneAceSuperScatterController {
             // Note: PHP có comment các dòng khác nhưng không thực thi
           }
         }
-        console.log("sessionData.parent_id", sessionData.parent_id);
-        console.log("parentId", parentId);
-
+        
         // Update session data - theo PHP logic
         sessionData.drop_freespin = dropFreeSpin;
         sessionData.total_freespin = totalFreeSpin;
@@ -1260,7 +1263,7 @@ export class FortuneAceSuperScatterController {
         win_multi: totalWinMulti.toFixed(2), // PHP returns string format (line 1292)
         bet_amount: totalBet.toFixed(2), // PHP returns string format (line 1293)
         credit: finalCredit.toFixed(2), // PHP returns string format (line 1294)
-        credit_old: oldCredit,
+        credit_old: oldCredit.toFixed(2),
         freemode: freeMode, // Sử dụng freeMode đã được cập nhật
         num_line: baseBet,
         free_mode: freeMode, // Sử dụng freeMode đã được cập nhật
@@ -1469,13 +1472,13 @@ export class FortuneAceSuperScatterController {
     for (let i = 0; i < allDropResults.length; i++) {
       const drop = allDropResults[i];
       const totalbetSlide = i === 0 && !freeMode ? totalBet : 0;
-      
+
       // PHP: $winTotalMultiDrop = $totalMulti != 0 ? $winDrop * $totalMulti : $winDrop;
       const winTotalMultiDrop = drop.winTotalMulti || 0;
-      
+
       // PHP: $credit = $credit + $winTotalMultiDrop;
       accumulatedCredit = accumulatedCredit + winTotalMultiDrop;
-      
+
       // PHP: $profit = $winTotalMultiDrop - $totalbetSlide;
       const profit = winTotalMultiDrop - totalbetSlide;
 
