@@ -8,8 +8,8 @@ let TOKEN = null; // Will be generated dynamically
 const TEST_ROUNDS = 100; // Test với 100 spins
 const SPIN_DATA = {
     "action": "spin",
-    "betamount": 1.0,
-    "cpl": 0.1
+    "betLevel": 1.0,
+    "betSize": 1.0
 };
 
 // Test player configuration

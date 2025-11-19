@@ -4,11 +4,11 @@ const fs = require('fs');
 // Configuration
 const API_URL = 'http://localhost:8000/api/fortuneacesuperscatter/v1';
 const TOKEN = 'dd577c52-59c8-41bb-8ca6-0c4f8842519f';
-const TEST_ROUNDS = 1; // Test với 1000 spins - retry mechanism đã hoạt động tốt
+const TEST_ROUNDS = 10; // Test với 1000 spins - retry mechanism đã hoạt động tốt
 const SPIN_DATA = {
     "action": "spin",
-    "betamount": 1.0,
-    "cpl": 0.1
+    "betLevel": 1.0,
+    "betSize": 1.0
 };
 
 // Helper function to make HTTP POST request
@@ -143,7 +143,10 @@ async function runRTPTest() {
                 };
 
                 results.spins.push(spinResult);
-                results.totalBet += betAmount;
+                // Only count bet from normal spins (freespin has bet = 0)
+                if (!spinResult.isFreeSpin) {
+                    results.totalBet += betAmount;
+                }
                 results.totalWin += winAmount;
                 results.payouts.push(winAmount);
                 
@@ -243,14 +246,14 @@ function generateWinDistribution(payouts) {
 
 // Generate detailed report
 function generateReport(duration) {
-    const betAmount = SPIN_DATA.betamount * SPIN_DATA.cpl;
+    const betAmount = SPIN_DATA.betLevel * SPIN_DATA.betSize * 5; // betLevel * betSize * lines
     const successfulSpins = results.spins.length;
     
     // Basic calculations
-    const rtp = (results.totalWin / results.totalBet) * 100;
+    const rtp = results.totalBet > 0 ? (results.totalWin / results.totalBet) * 100 : 0;
     const hitRate = (results.winningSpins / successfulSpins) * 100;
     const volatility = calculateStandardDeviation(results.payouts);
-    const maxWinMultiplier = results.maxWin / betAmount;
+    const maxWinMultiplier = betAmount > 0 ? results.maxWin / betAmount : 0;
     const freeSpinActiveFreq = (results.freeSpinActive / successfulSpins) * 100;
     const freeSpinTriggerFreq = successfulSpins > 0 ? successfulSpins / (results.freeSpinTriggers || 1) : 0;
     
@@ -277,9 +280,9 @@ Test Duration: ${duration.toFixed(2)} seconds
 ## 🎯 RTP (Return to Player) ANALYSIS
 **Formula: (Total Win / Total Bet) × 100%**
 
-- Total Bet: ${results.totalBet.toFixed(2)}
-- Total Win: ${results.totalWin.toFixed(2)}
-- **RTP: ${rtp.toFixed(2)}%**
+- Total Bet: ${Number(results.totalBet || 0).toFixed(2)}
+- Total Win: ${Number(results.totalWin || 0).toFixed(2)}
+- **RTP: ${Number(rtp || 0).toFixed(2)}%**
 
 ### RTP Evaluation:
 ${rtp >= 92 && rtp <= 98 ? '✅ GOOD: RTP is within industry standard (92-98%)' : 
@@ -337,11 +340,11 @@ ${freeSpinActiveFreq > 10 ? '🔥 HIGH FREESPIN ACTIVITY: Players frequently in 
 - **Mega Win (50x+):** ${winDistribution.megaWin} spins (${(winDistribution.megaWin/successfulSpins*100).toFixed(1)}%)
 
 ### Maximum Win:
-- **Max Win: ${results.maxWin.toFixed(2)} (${maxWinMultiplier.toFixed(2)}x bet)**
+- **Max Win: ${Number(results.maxWin || 0).toFixed(2)} (${Number(maxWinMultiplier || 0).toFixed(2)}x bet)**
 - Target Max Win: 1000x - 5000x bet
 
 ### Evaluation:
-${maxWinMultiplier >= 100 ? '✅ GOOD: Max win potential is attractive' : 
+${Number(maxWinMultiplier || 0) >= 100 ? '✅ GOOD: Max win potential is attractive' : 
   '⚠️ LOW: Max win may not be exciting enough for players'}
 
 ## 🎯 GAME APPEAL ANALYSIS

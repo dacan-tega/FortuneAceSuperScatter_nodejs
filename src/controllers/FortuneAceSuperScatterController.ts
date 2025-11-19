@@ -237,9 +237,14 @@ export class FortuneAceSuperScatterController {
           return;
         }
 
-        // Always sync balance before any action
+        // IMPORTANT: In freespin mode, DO NOT sync balance from remote wallet
+        // Because settle runs async in background queue, remote wallet will be delayed
+        // Trust local DB credit which is updated synchronously
+        const isFreespin = session.session_data?.free_mode || false;
+        
+        // Always sync balance before any action (EXCEPT during freespin)
         const balanceSyncStartTime = Date.now();
-        if (action === 'spin' || action === 'load_session' || action === 'buy') {
+        if ((action === 'spin' || action === 'load_session' || action === 'buy') && !isFreespin) {
           let checkDemo = session.isDemo ? true : false;
           if (!checkDemo) {
             const balanceSync = await BalanceService.syncPlayerBalance(session.uuid, session.user_name, session.credit);
@@ -265,6 +270,8 @@ export class FortuneAceSuperScatterController {
               return;
             }
           }
+        } else if (isFreespin) {
+          console.log('🎰 [FREESPIN] Skipping balance sync, using local DB credit:', session.credit);
         }
 
         const actionDispatchTime = Date.now();
@@ -623,7 +630,7 @@ export class FortuneAceSuperScatterController {
       // Calculate new credit (but don't update yet, wait for remote deduct)
       const newCredit = credit - totalBet;
       const oldCredit = newCredit; // PHP: $creditOld = $credit (BEFORE deduction)
-      
+
       const deductCreditTime = Date.now();
       logToFile(`⏱️ [SPIN-TIMER] Calculate deduct: ${deductCreditTime - playerLoadTime}ms`);
 
@@ -729,7 +736,7 @@ export class FortuneAceSuperScatterController {
         // totalWinAmount and totalWinMulti already declared in outer scope (line ~601-602)
         const initialReelOnScreen = JSON.parse(JSON.stringify(reelOnScreen)); // Save initial state for result_json
         let finalReelOnScreen = JSON.parse(JSON.stringify(reelOnScreen)); // Deep clone finalReelOnScreen = [['symbol_n_6:1:0', 'symbol_n_5:1:0', 'symbol_n_8:1:0', 'symbol_n_3:1:0', 'symbol_n_1:1:0'], ['symbol_n_1:1:0', 'symbol_n_7:1:0', 'symbol_n_8:1:0', 'symbol_n_6:1:0', 'symbol_n_5:1:0'], ['symbol_n_8:1:0', 'symbol_s_2:1:0', 'symbol_n_4:1:2', 'symbol_n_0:1:0', 'symbol_n_8:1:0'], ['symbol_n_7:1:0', 'symbol_n_5:1:0', 'symbol_n_6:1:0', 'symbol_n_7:1:0', 'symbol_n_7:1:0'], ['symbol_n_7:1:0', 'symbol_n_0:1:0', 'symbol_n_8:1:0', 'symbol_n_5:1:0', 'symbol_n_7:1:0']];
-        
+
         // finalReelOnScreen = [['symbol_n_6:1:0', 'symbol_n_5:1:0', 'symbol_n_8:1:0', 'symbol_n_3:1:0', 'symbol_n_1:1:0'], ['symbol_n_1:1:0', 'symbol_n_7:1:0', 'symbol_n_8:1:0', 'symbol_n_6:1:0', 'symbol_n_4:1:0'], ['symbol_n_0:1:0', 'symbol_s_2:1:0', 'symbol_n_7:1:2', 'symbol_n_0:1:0', 'symbol_n_8:1:0'], ['symbol_n_7:1:0', 'symbol_n_5:1:0', 'symbol_n_6:1:0', 'symbol_n_7:1:0', 'symbol_n_7:1:0'], ['symbol_n_7:1:0', 'symbol_n_0:1:0', 'symbol_n_8:1:0', 'symbol_n_5:1:0', 'symbol_n_7:1:0']];
         // if (!freeMode) {
         //   finalReelOnScreen = [['symbol_n_6:1:0', 'symbol_n_5:1:0', 'symbol_s_0:1:0', 'symbol_n_3:1:0', 'symbol_n_1:1:0'], ['symbol_s_0:1:0', 'symbol_n_7:1:0', 'symbol_n_8:1:0', 'symbol_n_6:1:0', 'symbol_n_5:1:0'], ['symbol_n_8:1:0', 'symbol_s_2:1:0', 'symbol_n_4:1:2', 'symbol_n_0:1:0', 'symbol_n_8:1:0'], ['symbol_n_7:1:0', 'symbol_n_5:1:0', 'symbol_n_6:1:0', 'symbol_n_7:1:0', 'symbol_n_7:1:0'], ['symbol_n_7:1:0', 'symbol_n_0:1:0', 'symbol_n_8:1:0', 'symbol_n_5:1:0', 'symbol_n_7:1:0']];
@@ -749,8 +756,8 @@ export class FortuneAceSuperScatterController {
                   // Skip scatter, wild and super_scatter symbols
                   const superScatterSymbol = (gameConfig as any).super_scatter_symbol || 'symbol_s_2:1:0';
                   if (currentSymbol !== gameConfig.scatter_symbol &&
-                      currentSymbol !== gameConfig.wild_symbol &&
-                      currentSymbol !== superScatterSymbol) {
+                    currentSymbol !== gameConfig.wild_symbol &&
+                    currentSymbol !== superScatterSymbol) {
                     // Change frame to "2" (will expand to wilds)
                     // Format: symbol_name:weight:frame
                     const parts = currentSymbol.split(":");
@@ -1015,7 +1022,10 @@ export class FortuneAceSuperScatterController {
           // freeWinTotal already accumulated in line 998 (PHP line 1102)
         }
 
-        finalCredit = newCredit + totalWinMulti; // Update outer scope variable
+        // Calculate final credit: newCredit (after deduct) + win amount
+        // In freespin: totalBet = 0, so newCredit = credit
+        // In normal: newCredit = credit - totalBet
+        finalCredit = newCredit + totalWinMulti;
 
         // Remote deduct success, now update local credit
         await this.fortuneAceSuperScatterService.updatePlayerCredit(player.uuid, finalCredit);
@@ -1123,7 +1133,7 @@ export class FortuneAceSuperScatterController {
             // Note: PHP có comment các dòng khác nhưng không thực thi
           }
         }
-        
+
         // Update session data - theo PHP logic
         sessionData.drop_freespin = dropFreeSpin;
         sessionData.total_freespin = totalFreeSpin;
@@ -1192,31 +1202,54 @@ export class FortuneAceSuperScatterController {
       };
 
       if (!checkDemo) {
-        if (totalBet == 0) {
-          // Award bonus for this spin
-          const bonusAmount = totalWinMulti * 0.1; // 10% bonus
+        // CRITICAL FIX: In freespin, must AWAIT settle to ensure remote wallet is updated
+        // before next spin syncs balance. Otherwise credit will be reset.
+        if (freeMode) {
+          // FREESPIN: Await settle synchronously to update remote wallet immediately
+          // Always call settle even if win = 0 to keep remote wallet in sync
+          try {
+            console.log(`🔄 [FREESPIN-SETTLE] Awaiting settle for ${totalWinMulti} to remote wallet...`);
+            await this.remoteWalletService.settle(player.user_name, totalWinMulti, settleTransactionId, gameResult);
+            console.log(`✅ [FREESPIN-SETTLE] Settle complete, remote wallet updated`);
+            
+            // Update RTP after successful settle
+            await this.rtpService.updateRTP({
+              playerId: player._id.toString(),
+              betAmount: totalBet,
+              winAmount: totalWinMulti,
+              rtpValue: player.current_rtp
+            });
+            console.log(`✅ [FREESPIN-RTP] RTP updated`);
+          } catch (error) {
+            console.error(`❌ [FREESPIN-SETTLE] Failed to settle:`, error);
+            // Continue anyway, local DB is already updated
+          }
 
-          // Queue bonus award for background processing
-          this.queueService.addJob('bonus_award', {
-            username: player.user_name,
-            bonusAmount: bonusAmount,
-            transactionId: transactionBonus,
-            gameResult: {
-              ...gameResult,
-              bonus_type: 'spin_bonus',
-              trigger: 'spin_completed'
-            },
-            gameId: process.env.GAME_CODE || 'FORTUNE_ACE_SUPER_SCATTER'
-          }, {
-            maxAttempts: 3,
-            delay: 1000
-          }).then(jobId => {
-            console.log(`🎁 [GAME-FLOW] Queued bonus_award job: ${jobId}`);
-          }).catch(err => {
-            console.error(`❌ [GAME-FLOW] Failed to queue bonus:`, err);
-          });
+          // Additionally, award bonus in freespin mode (only if win > 0)
+          if (totalWinMulti > 0) {
+            const bonusAmount = totalWinMulti * 0.1; // 10% bonus
+
+            this.queueService.addJob('bonus_award', {
+              username: player.user_name,
+              bonusAmount: bonusAmount,
+              transactionId: transactionBonus,
+              gameResult: {
+                ...gameResult,
+                bonus_type: 'spin_bonus',
+                trigger: 'spin_completed'
+              },
+              gameId: process.env.GAME_CODE || 'FORTUNE_ACE_SUPER_SCATTER'
+            }, {
+              maxAttempts: 3,
+              delay: 1000
+            }).then(jobId => {
+              console.log(`🎁 [GAME-FLOW] Queued bonus_award job: ${jobId}`);
+            }).catch(err => {
+              console.error(`❌ [GAME-FLOW] Failed to queue bonus:`, err);
+            });
+          }
         } else {
-          // Queue settle + RTP update for background processing (fire-and-forget)
+          // NORMAL MODE: Queue settle in background (async) for better performance
           this.queueService.addJob('settle_and_rtp', {
             username: player.user_name,
             winAmount: totalWinMulti,
@@ -1234,7 +1267,6 @@ export class FortuneAceSuperScatterController {
             console.error(`❌ [GAME-FLOW] Failed to queue settle:`, err);
           });
         }
-
       }
 
       await this.fortuneAceSuperScatterService.updatePlayerSession(player.uuid, {
