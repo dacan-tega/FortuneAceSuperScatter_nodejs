@@ -1380,6 +1380,7 @@ export class FortuneAceSuperScatterController {
    */
   private initializeReels(reelData: any[], gameConfig: any, freeMode: boolean, baseBet: number): string[][] {
     const reelTotalArr: string[][] = [];
+    const useScaterInFreeSpin = true; // PHP: $useScaterInFreeSpin = true
 
     for (let c = 0; c < reelData.length; c++) {
       const reelItem: string[] = [];
@@ -1390,26 +1391,32 @@ export class FortuneAceSuperScatterController {
 
         const isScatterAppear = symbolName === gameConfig.scatter_symbol;
 
-        if (isScatterAppear) {
-          if (!freeMode || freeMode) { // Use scatter in both modes for now
-            if (baseBet > 20) {
-              // Double scatter for high bets
-              for (let r = 0; r < 2; r++) {
-                for (let j = 0; j < weight; j++) {
+        // Process each symbol according to its weight
+        for (let j = 0; j < weight; j++) {
+          if (isScatterAppear) {
+            // Scatter symbol logic
+            if (!freeMode || (useScaterInFreeSpin && freeMode)) {
+              if (baseBet > 20) {
+                // Double scatter for high bets (add 2 times)
+                for (let r = 0; r < 2; r++) {
                   reelItem.push(symbolName);
                 }
-              }
-            } else {
-              for (let j = 0; j < weight; j++) {
+              } else {
                 reelItem.push(symbolName);
               }
             }
-          }
-        } else {
-          // Other symbols
-          if (symbolName !== gameConfig.skip_symbol) {
-            for (let j = 0; j < weight; j++) {
-              reelItem.push(symbolName);
+          } else {
+            // Other symbols
+            if (freeMode) {
+              // In free mode: skip super_scatter_symbol
+              if (symbolName !== gameConfig.super_scatter_symbol) {
+                reelItem.push(symbolName);
+              }
+            } else {
+              // In normal mode: skip skip_symbol
+              if (symbolName !== gameConfig.skip_symbol) {
+                reelItem.push(symbolName);
+              }
             }
           }
         }
